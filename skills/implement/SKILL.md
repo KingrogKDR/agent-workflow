@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Implement the work described by the user in the spec or tickets.
 
-If the user passes a ticket reference, fetch it from the issue tracker and state its title before starting. If the reference is ambiguous, ask.
+If the user passes a ticket reference, fetch it from the issue tracker (see [`../ISSUE-TRACKER.md`](../ISSUE-TRACKER.md)) and state its title before starting. If the reference is ambiguous, ask.
 
 Read [`../CODE-STYLE.md`](../CODE-STYLE.md) before writing any code; every line you write and every test you add follows it.
 
