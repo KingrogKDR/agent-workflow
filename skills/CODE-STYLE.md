@@ -2,6 +2,10 @@
 
 The user's standard for every line of code and every test an agent writes, changes or reviews. The code is the documentation and the single source of truth: a reader, human or agent, learns what the code does by reading the code itself.
 
+## Idiomatic code
+
+Write each language the way its community does: its official style guide and formatter, its naming conventions, its standard project layout, its error-handling idioms, and its standard library before a dependency. Where a language convention conflicts with a rule in this file (Go's doc comment on every exported identifier, Python's docstrings), this file wins.
+
 ## Self-documenting code
 
 Names, types and structure carry all the meaning. When a line needs explaining, rename, restructure or introduce a well-named variable or type until it reads plainly.
