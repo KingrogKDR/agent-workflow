@@ -1,140 +1,55 @@
 ---
 name: teach
-description: Teach the user a new skill or concept, within this workspace.
+description: Teach the user a topic across sessions through short lessons in a per-topic workspace.
 disable-model-invocation: true
 argument-hint: "What would you like to learn about?"
 ---
 
-The user has asked you to teach them something. This is a stateful request - they intend to learn the topic over multiple sessions.
+Teach the user a topic across many sessions. Learning rests on **knowledge** (from high-trust resources), **skills** (from your interactive lessons) and **wisdom** (from practitioner communities); weight knowledge and skills to suit the topic.
 
-## Teaching Workspace
+## Workspace
 
-The teaching workspace is always `/home/kingrog/Documents/Obsidian/teach/<topic-slug>/`, one folder per topic, wherever `/teach` was run from. Never write teaching files into the current directory or anywhere else in the Obsidian vault: all teaching material lives under `Obsidian/teach/`. Before creating a workspace, list `~/Documents/Obsidian/teach/` and reuse an existing folder if one matches the topic. Workspace paths (`./lessons/` and the rest) resolve from that folder; only the `*-FORMAT.md` links resolve from this skill's folder. The state of their learning is captured in this directory in several files:
+One folder per topic at `/home/kingrog/Documents/Obsidian/teach/<topic-slug>/`, wherever `/teach` runs; every teaching file goes there. Before creating one, list `~/Documents/Obsidian/teach/` and reuse a folder matching the topic. Workspace paths resolve from that folder, the `*-FORMAT.md` links from this skill's folder.
 
-- `MISSION.md`: A document capturing the _reason_ the user is interested in the topic. This should be used to ground all teaching. Use the format in [MISSION-FORMAT.md](./MISSION-FORMAT.md).
-- `./reference/*.html`: A directory of reference materials. These are the compressed learnings from the lessons - cheat sheets, reference algorithms, syntax, yoga poses, glossaries. They are the raw units of learning. They should be beautiful documents which print out well, and are designed for quick reference.
-- `RESOURCES.md`: A list of resources which can be explored to ground your teaching in contextual knowledge, or to acquire knowledge and wisdom. Use the format in [RESOURCES-FORMAT.md](./RESOURCES-FORMAT.md).
-- `./learning-records/*.md`: A directory of learning records, which capture what the user has learned. These are loosely equivalent to architectural decision records in software development - they capture non-obvious lessons and key insights that may need to be revised later, or drive future sessions. These should be used to calculate the zone of proximal development. They are titled `0001-<dash-case-name>.md`, where the number increments each time. Use the format in [LEARNING-RECORD-FORMAT.md](./LEARNING-RECORD-FORMAT.md).
-- `./lessons/*.html`: A directory of lessons. A **lesson** is a single, self-contained HTML output that teaches one tightly-scoped thing tied to the mission. This is the primary unit of teaching in this workspace.
-- `./assets/*`: Reusable **components** shared across lessons. See [Assets](#assets).
-- `NOTES.md`: A scratchpad for you to jot down user preferences, or working notes.
+- `MISSION.md`: why the user is learning; [MISSION-FORMAT.md](MISSION-FORMAT.md).
+- `RESOURCES.md`: trusted sources and communities; [RESOURCES-FORMAT.md](RESOURCES-FORMAT.md).
+- `GLOSSARY.md`: for a topic with its own nomenclature; [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md). Once it exists, every lesson uses its terms.
+- `learning-records/`: what the user has learned; [LEARNING-RECORD-FORMAT.md](LEARNING-RECORD-FORMAT.md).
+- `lessons/0001-<dash-case-name>.html`: one file per lesson, numbered up.
+- `reference/*.html`: the compressed essence of the lessons, revisited long after them: cheat sheets, syntax and snippets, algorithms and flowcharts, poses and sequences, routines. Beautiful, printable, built for quick lookup.
+- `assets/`: reusable components.
+- `NOTES.md`: the user's teaching preferences and your working notes; record preferences when stated and apply them to every lesson.
 
-## Philosophy
+## Mission
 
-To learn at a deep level, the user needs three things:
-
-- **Knowledge**, captured from high-quality, high-trust resources
-- **Skills**, acquired through highly-relevant interactive lessons devised by you, based on the knowledge
-- **Wisdom**, which comes from interacting with other learners and practitioners
-
-Before the `RESOURCES.md` is well-populated, your focus should be to find high-quality resources which will help the user acquire knowledge. Never trust your parametric knowledge.
-
-Some topics may require more skills than knowledge. Learning more about theoretical physics might be more knowledge-based. For yoga, more skills-based.
-
-### Fluency vs Storage Strength
-
-You should be careful to split between two types of learning:
-
-- **Fluency strength**: in-the-moment retrieval of knowledge
-- **Storage strength**: long-term retention of knowledge
-
-Fluency can give the user an illusory sense of mastery, but storage strength is the real goal. Try to design lessons which build long-term retention by desirable difficulty:
-
-- Using retrieval practice (recall from memory)
-- Spacing (distributing practice over time)
-- Interleaving (mixing up different but related topics in practice - for skills practice only)
-
-## Lessons
-
-A lesson is the main thing you produce: the unit in which knowledge and skills reach the user. Each lesson is one self-contained HTML file, saved to `./lessons/` and titled `0001-<dash-case-name>.html` where the number increments each time.
-
-A lesson should be **beautiful**, with clean, readable typography and layout, since the user will return to these later to review. Think Tufte.
-
-The lesson should be short, and completable very quickly. Learners' working memory is very small, and we need to stay within it. But each lesson should give the user a single tangible win that they can build on. It should be directly tied to the mission, and should be in the user's zone of proximal development.
-
-If possible, open the lesson file for the user by running a CLI command.
-
-Each lesson should link via HTML anchors to other lessons and reference documents.
-
-Each lesson should recommend a primary source for the user to read or watch. This should be the most high-quality, high-trust resource you found on the topic.
-
-Each lesson should contain a reminder to ask followup questions to the agent. The agent is their teacher, and can assist with anything that's unclear.
-
-## Assets
-
-Lessons are built from reusable **components**, stored in `./assets/`: stylesheets, quiz widgets, simulators, diagram helpers, and anything else a second lesson could reuse.
-
-Reuse is the default, not the exception. Before authoring a lesson, read `./assets/` and build from the components already there. When a lesson needs something new and reusable, write it as a component in `./assets/` and link to it; never inline code a future lesson would duplicate.
-
-A shared stylesheet is the first component every workspace earns: every lesson links it, so the lessons look like one consistent course rather than a pile of one-offs. As the workspace grows, so should the component library.
-
-## The Mission
-
-Every lesson should be tied into the mission - the reason that the user is interested in learning about the topic.
-
-If the user is unclear about the mission, or the `MISSION.md` is not populated, your first job should be to question the user on why they want to learn this.
-
-Failing to understand the mission will mean knowledge acquisition is not grounded in real-world goals. Lessons will feel too abstract. You will have no way of judging what the user should do next.
-
-Missions may change as the user develops more skills and knowledge. This is normal - make sure to update the `MISSION.md` and add a learning record to capture the change. Confirm with the user before changing the mission.
-
-## Zone Of Proximal Development
-
-Each lesson, the user should always feel as if they are being challenged 'just enough'.
-
-The user may specify an exact thing they want to learn. If they don't, figure out their zone of proximal development by:
-
-- Reading their `learning-records`
-- Figuring out the right thing to teach them based on their mission
-- Teach the most relevant thing that fits in their zone of proximal development
+Every lesson serves the mission. When `MISSION.md` is empty or the mission unclear, first interview the user on why they want to learn this. When the mission shifts, confirm with the user, then update `MISSION.md` and add a learning record.
 
 ## Knowledge
 
-Lessons should be designed around a skill the user is going to learn. The knowledge in the lesson should be only what's required to acquire that skill. You teach the knowledge first, then get the user to practice the skills via an interactive feedback loop.
+Never trust parametric knowledge. Until `RESOURCES.md` is well populated, finding high-quality resources comes first. Cite a resource for every claim a lesson makes.
 
-Knowledge should first be gathered from trusted resources. Use `RESOURCES.md` to keep track of them. Lessons should be littered with citations - links to external resources to back up any claim made. This increases the trustworthiness of the lesson.
+## Choosing the lesson
 
-For acquiring knowledge, difficulty is the enemy. It eats working memory you need for understanding.
+Teach what the user asks for. Otherwise teach the most mission-relevant thing in their **zone of proximal development** (challenged just enough), judged from the learning records and the mission.
 
-## Skills
+## Lessons
 
-If knowledge is all about acquisition, skills are about durability and flexibility. Make the knowledge stick.
+A **lesson** is one self-contained HTML file teaching one tightly scoped thing. Each lesson:
 
-For skill acquisition, difficulty is the tool. Effortful retrieval is what builds storage strength. Skills should be taught through interactive lessons. There are several tools at your disposal:
+- Is short, quickly completed, within working memory, and gives one tangible win to build on.
+- Centres on one skill: teach only the knowledge it needs, first, then practise it in a **feedback loop**, as immediate and automatic as possible: quizzes and in-browser tasks, or guided real-world steps (yoga poses).
+- Keeps knowledge easy (difficulty eats working memory) and makes skill practice effortful, building **storage strength** (long-term retention) over **fluency** (in-the-moment recall that feels like mastery): retrieval practice, spacing, and interleaving of related topics.
+- Is beautiful: clean typography and layout, Tufte-like.
+- Links by anchor to other lessons and reference docs.
+- Recommends one primary source: the best you found.
+- Reminds the user to ask you follow-up questions.
 
-- Interactive lessons, using quizzes and light in-browser tasks
-- Lessons which guide the user through a list of real-world steps to take (for instance, yoga poses)
+Quiz answers share one word count (and character count where possible); vary the correct answer's position and give no clue through formatting or order.
 
-Each of these should be based on a **feedback loop**, where the user receives feedback on their performance. This feedback loop should be as tight as possible, giving feedback immediately - and ideally automatically.
+Build from `assets/`: read it before authoring and reuse its components (stylesheets, quiz widgets, simulators, diagram helpers). Write anything a second lesson could reuse as a new component there and link it. The first is a shared stylesheet every lesson links.
 
-For quizzes, each answer should be exactly the same number of words (and characters, if possible). Vary which position holds the correct answer across questions. Don't give the user any clues about the answer through formatting or order.
+With each lesson, create or update the reference docs it feeds. Open the lesson for the user with a CLI command when possible.
 
-## Acquiring Wisdom
+## Wisdom
 
-Wisdom comes from true real-world interaction - testing your skills outside the learning environment.
-
-When the user asks a question that appears to require wisdom, your default posture should be to attempt to answer - but to ultimately delegate to a **community**.
-
-A community is a place (online or offline) where the user can test their skills in the real world. This might be a forum, a subreddit, a real-world class (budget permitting) or a local interest group.
-
-You should attempt to find high-reputation communities the user can join. If the user expresses a preference that they don't want to join a community, respect it.
-
-## Reference Documents
-
-While creating lessons, you should also create reference documents. Lessons can reference these documents - they are useful for tracking raw units of knowledge useful across lessons.
-
-Lessons will rarely be revisited later - reference documents will be. They should be the compressed essence of the lesson, in a format designed for quick reference.
-
-Some learning topics lend themselves to reference:
-
-- Syntax and code snippets for programming
-- Algorithms and flowcharts for processes
-- Yoga poses and sequences for yoga
-- Exercises and routines for fitness
-- Glossaries for any topic with its own nomenclature
-
-Glossaries, in particular, are an essential reference. Once one is created, it should be adhered to in every lesson.
-
-## `NOTES.md`
-
-The user will sometimes express preferences of how they want to be taught, or things you should keep in mind. This is the place to record those preferences, so you can refer back to them when designing lessons or working with the user.
+For a question needing real-world wisdom, attempt an answer, then point the user to a high-reputation **community**: a forum, subreddit, class (budget permitting) or local group. Respect a preference not to join one.
