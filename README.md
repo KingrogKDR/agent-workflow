@@ -3,12 +3,13 @@
 My agent skills, coding standard and global agent instructions for Claude Code.
 
 ```text
-CLAUDE.md          # global instructions: feature STATE.md files, attribution
+CLAUDE.md          # global instructions: feature folders (spec, STATE.md), scratch, attribution
 skills/
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── implement/     # implement a ticket or spec
 ├── code-review/   # two-axis review: standards and spec
-├── tdd/  pr/  research/  diagnosing-bugs/  domain-modeling/  …
+├── to-spec/  to-tickets/  drive/  tdd/  pr/  research/  diagnosing-bugs/  domain-modeling/
+└── prototype/  resolving-merge-conflicts/  handoff/  improve-codebase-architecture/  …
 ```
 
 ## Install
@@ -25,4 +26,4 @@ ln -s ~/Documents/agent-workflow/CLAUDE.md ~/.claude/CLAUDE.md
 
 ## Credits
 
-Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills). The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md).
+Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `resolving-merge-conflicts`, `handoff` and `improve-codebase-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md).
