@@ -16,10 +16,56 @@ Design **deep modules**. Use these terms exactly wherever code is designed or re
 - **Leverage**: what callers get from depth: one implementation pays back across N call sites and M tests.
 - **Locality**: what maintainers get from depth: change, bugs, knowledge and verification concentrate in one place; fix once, fixed everywhere.
 
+## Deep vs shallow
+
+**Deep module** = small interface + lots of implementation:
+
+```
+┌─────────────────────┐
+│   Small Interface   │  ← Few methods, simple params
+├─────────────────────┤
+│                     │
+│  Deep Implementation│  ← Complex logic hidden
+│                     │
+└─────────────────────┘
+```
+
+**Shallow module** = large interface + little implementation (avoid):
+
+```
+┌─────────────────────────────────┐
+│       Large Interface           │  ← Many methods, complex params
+├─────────────────────────────────┤
+│  Thin Implementation            │  ← Just passes through
+└─────────────────────────────────┘
+```
+
 ## Principles
 
 - Shrink the interface: fewer methods, simpler parameters, more complexity hidden inside. Fewer methods mean fewer tests; fewer parameters, simpler test setup.
-- Accept dependencies as parameters; return results rather than producing side effects.
+- Accept dependencies as parameters:
+
+  ```typescript
+  // Testable
+  function processOrder(order, paymentGateway) {}
+
+  // Hard to test
+  function processOrder(order) {
+    const gateway = new StripeGateway();
+  }
+  ```
+
+- Return results rather than producing side effects:
+
+  ```typescript
+  // Testable
+  function calculateDiscount(cart): Discount {}
+
+  // Hard to test
+  function applyDiscount(cart): void {
+    cart.total -= discount;
+  }
+  ```
 - Depth belongs to the interface. A deep module may be built from small swappable parts behind **internal seams** its own tests use; keep those out of the **external seam** at its interface.
 - **Deletion test**: imagine deleting the module. Complexity that vanishes marks a pass-through; complexity that reappears across N callers marks a module earning its keep.
 - **The interface is the test surface**: callers and tests cross the same seam. Wanting to test past it means the module is the wrong shape.
