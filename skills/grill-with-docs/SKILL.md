@@ -1,6 +1,6 @@
 ---
 name: grill-with-docs
-description: A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go.
+description: Grill a plan or design relentlessly, recording glossary terms and ADRs as they settle.
 disable-model-invocation: true
 ---
 
