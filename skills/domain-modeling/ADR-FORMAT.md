@@ -18,7 +18,7 @@ One paragraph is enough: the value is recording _that_ a decision was made and _
 
 Decisions meeting all three criteria in [SKILL.md](SKILL.md) usually fall into:
 
-- **Architectural shape**: "The write model is event-sourced, the read model is projected into Postgres."
+- **Architectural shape**: "We're using a monorepo." "The write model is event-sourced, the read model is projected into Postgres."
 - **Integration patterns between contexts**: "Ordering and Billing communicate via domain events, not synchronous HTTP."
 - **Technology choices with lock-in**: database, message bus, auth provider, deployment target; only what would take a quarter to swap, not every library.
 - **Boundary and scope decisions**: "Customer data is owned by the Customer context; others reference it by ID only." The explicit no's count as much as the yes's.
