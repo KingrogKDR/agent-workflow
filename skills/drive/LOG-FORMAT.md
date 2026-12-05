@@ -1,6 +1,6 @@
 # Practice log format
 
-One log per language at `~/Documents/Obsidian/code-practice/<language>/LOG.md`, the language as a lowercase slug (`go`, `python`, `typescript`).
+`<language>` in the log path is a lowercase slug (`go`, `python`, `typescript`).
 
 ```markdown
 # <Language> practice log
@@ -18,7 +18,7 @@ One log per language at `~/Documents/Obsidian/code-practice/<language>/LOG.md`, 
 - **<idiom>**: since YYYY-MM-DD
 ```
 
-An **idiom** is one reusable syntax pattern ("wrap an error with `%w`", "select on context cancellation", "list comprehension with a filter"), never one ticket's code. Each idiom has exactly one entry in the file: move it between sections, merging its dates.
+An **idiom** is one reusable syntax pattern ("wrap an error with `%w`", "select on context cancellation", "list comprehension with a filter"), never one ticket's code. Each idiom has exactly one entry: move it between sections, merging its dates.
 
 ## Session update
 
