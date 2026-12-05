@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Break a spec into rolling rounds of tracer-bullet tickets: each run details the next round, publishes it to the tracker, and updates the spec's Order of work.
+description: "Break a spec into rolling rounds of tracer-bullet tickets: each run details the next round, publishes it to the tracker, and updates the spec's Order of work."
 disable-model-invocation: true
 ---
 
