@@ -2,13 +2,23 @@
 
 ## Feature state
 
-A feature in progress keeps its working context in `.state/<feature>/STATE.md` at the repo root: integration branch, ticket progress, decisions made in conversation, deferred work, local test setup. It holds what the tickets don't.
+Every feature lives in `~/Documents/Obsidian/features/<Feature-Name>/`: Title-Case words joined by hyphens, like `Commitment-Utilization`. A feature spanning several repos shares one folder.
+
+- `spec.md`: the only copy of the spec; specs never go to an issue tracker.
+- `STATE.md`: the working context: integration branch, ticket progress, decisions made in conversation, deferred work, local test setup. It holds what the spec and tickets don't.
+- `tickets/<NN>-<slug>.md`: only when the issue tracker falls back to local files.
+
+Refer to these files by absolute path, so they resolve from every worktree.
 
 - Before working on a ticket, read the STATE.md of the feature it belongs to, and treat its decisions as agreed spec.
 - After a decision, merge, deferral or status change, update it.
-- When delegating, pass its absolute path in the brief: worktrees don't contain it.
-- Starting a new feature: create `.state/<feature>/STATE.md` and make sure `.state/` is listed in `.git/info/exclude`. STATE.md stays local; it never enters a commit.
-- When the feature ships, delete its folder.
+- When delegating, pass its absolute path in the brief.
+- Starting a new feature: propose the folder name, confirm it with the user, then create the folder and its STATE.md.
+- When the feature ships: delete `STATE.md`, the local `tickets/` folder and any leftover scratch; close the remaining tickets on a remote tracker, keeping them there; keep `spec.md` and add "Shipped <date>" to its version line. The feature folder and `spec.md` stay: deleting them is the user's call.
+
+## Scratch
+
+Throwaway work (pseudocode, verification harnesses, prototype output) goes to `/tmp/scratch/<repo-name>/`, `<repo-name>` being the git root's folder name. It is cleared on reboot, and lives in neither the repo nor the vault.
 
 ## Attribution
 

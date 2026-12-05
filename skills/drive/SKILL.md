@@ -15,7 +15,8 @@ Stay **terse**: say what the user needs to understand or fix, once, with enough 
 
 - [`../CODE-STYLE.md`](../CODE-STYLE.md) governs every line, theirs and yours.
 - **Practice log**: `~/Documents/Obsidian/code-practice/<language>/LOG.md`, one per language the ticket touches, in the format of [LOG-FORMAT.md](LOG-FORMAT.md).
-- **Logic scratch**: `.state/<feature>/logic/<ticket-slug>.md`, local only.
+- **Feature state**: `~/Documents/Obsidian/features/<Feature-Name>/STATE.md`, per the global rules.
+- **Logic scratch**: `/tmp/scratch/<repo-name>/logic/<ticket-slug>.md`.
 
 Read each file once per session, and open only the source files the ticket touches.
 

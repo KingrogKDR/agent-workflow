@@ -36,4 +36,4 @@ Code that only wires things together, trivial code, and the behaviour of third-p
 
 ## Test harnesses
 
-A harness, script, fake or fixture built only to validate or verify a change lives outside the repo, in a scratch directory, and is never committed. It enters the codebase only when a committed test the spec asks for needs it, or when the spec names the harness itself as a deliverable.
+A harness, script, fake or fixture built only to validate or verify a change lives outside the repo, in the scratch directory (`/tmp/scratch/<repo-name>/`), and is never committed. It enters the codebase only when a committed test the spec asks for needs it, or when the spec names the harness itself as a deliverable.

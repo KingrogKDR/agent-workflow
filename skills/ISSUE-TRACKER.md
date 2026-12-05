@@ -1,6 +1,6 @@
 # Issue tracker
 
-Where specs and tickets live, and how skills read and write them. A skill that says "publish to the issue tracker" creates an issue (or a local file); one that says "fetch the ticket" reads it with its comments.
+Where tickets live, and how skills read and write them. A skill that says "publish to the issue tracker" creates an issue (or a local file); one that says "fetch the ticket" reads it with its comments. Specs never go to a tracker: they live in the feature folder of the Obsidian vault.
 
 ## Pick the tracker
 
@@ -60,8 +60,7 @@ Bitbucket teams usually track work in Jira: when the repo links a Jira project, 
 
 ## Local files
 
-- One feature per directory: `.scratch/<feature-slug>/`; the spec is `.scratch/<feature-slug>/spec.md`.
-- Tickets: `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, one ticket per file.
+- One folder per feature, shared by every repo the feature touches: `~/Documents/Obsidian/features/<Feature-Name>/`.
+- Tickets: `tickets/<NN>-<slug>.md` in that folder, numbered from `01`, one ticket per file.
 - Triage state: a `Status:` line near the top of each ticket.
 - Comments append at the bottom of the file under a `## Comments` heading.
-- `.scratch/` stays local: make sure it is listed in `.git/info/exclude`.

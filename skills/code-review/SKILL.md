@@ -26,10 +26,11 @@ Before going further, confirm the fixed point resolves (`git rev-parse <fixed-po
 
 Look for the originating spec, in this order:
 
-1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), fetched from the issue tracker.
-2. A path the user passed as an argument.
-3. A spec file under `docs/`, `specs/`, or `.scratch/` matching the branch name or feature.
-4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+1. A path the user passed as an argument.
+2. `~/Documents/Obsidian/features/<Feature-Name>/spec.md`, the feature folder matching the branch name or the work in the diff.
+3. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.), fetched from the issue tracker.
+4. A spec file under `docs/` or `specs/` matching the branch name or feature.
+5. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
 
 ### 3. Identify the standards sources
 
@@ -71,7 +72,7 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - The diff command and commit list.
 - The path or fetched contents of the spec.
-- The contents of the feature's `.state/<feature>/STATE.md`, if one exists: its decisions count as agreed spec, so behaviour they cover is not scope creep.
+- The contents of the `STATE.md` in the feature's vault folder (`~/Documents/Obsidian/features/<Feature-Name>/STATE.md`), if one exists: its decisions count as agreed spec, so behaviour they cover is not scope creep.
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
