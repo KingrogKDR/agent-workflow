@@ -1,59 +1,36 @@
-# When to Mock
+# Mocking
 
-Mock at **system boundaries** only:
+Mock only at **system boundaries**: external APIs (payment, email), time and randomness, and sometimes databases (prefer a test database) and the file system. Everything you control, your own modules and internal collaborators included, runs for real.
 
-- External APIs (payment, email, etc.)
-- Databases (sometimes - prefer test DB)
-- Time/randomness
-- File system (sometimes)
+Shape each boundary so it mocks easily:
 
-Don't mock:
+1. **Inject the dependency** rather than constructing it inside:
 
-- Your own classes/modules
-- Internal collaborators
-- Anything you control
+   ```typescript
+   // Easy to mock
+   function processPayment(order, paymentClient) {
+     return paymentClient.charge(order.total);
+   }
 
-## Designing for Mockability
+   // Hard to mock
+   function processPayment(order) {
+     const client = new StripeClient(process.env.STRIPE_KEY);
+     return client.charge(order.total);
+   }
+   ```
 
-At system boundaries, design interfaces that are easy to mock:
+2. **Expose one function per operation** (SDK-style), not one generic fetcher, so each mock returns one typed shape with no conditional setup and a test shows which endpoints it exercises:
 
-**1. Use dependency injection**
+   ```typescript
+   // GOOD
+   const api = {
+     getUser: (id) => fetch(`/users/${id}`),
+     getOrders: (userId) => fetch(`/users/${userId}/orders`),
+     createOrder: (data) => fetch('/orders', { method: 'POST', body: data }),
+   };
 
-Pass external dependencies in rather than creating them internally:
-
-```typescript
-// Easy to mock
-function processPayment(order, paymentClient) {
-  return paymentClient.charge(order.total);
-}
-
-// Hard to mock
-function processPayment(order) {
-  const client = new StripeClient(process.env.STRIPE_KEY);
-  return client.charge(order.total);
-}
-```
-
-**2. Prefer SDK-style interfaces over generic fetchers**
-
-Create specific functions for each external operation instead of one generic function with conditional logic:
-
-```typescript
-// GOOD: Each function is independently mockable
-const api = {
-  getUser: (id) => fetch(`/users/${id}`),
-  getOrders: (userId) => fetch(`/users/${userId}/orders`),
-  createOrder: (data) => fetch('/orders', { method: 'POST', body: data }),
-};
-
-// BAD: Mocking requires conditional logic inside the mock
-const api = {
-  fetch: (endpoint, options) => fetch(endpoint, options),
-};
-```
-
-The SDK approach means:
-- Each mock returns one specific shape
-- No conditional logic in test setup
-- Easier to see which endpoints a test exercises
-- Type safety per endpoint
+   // BAD: the mock needs conditional logic per endpoint
+   const api = {
+     fetch: (endpoint, options) => fetch(endpoint, options),
+   };
+   ```
