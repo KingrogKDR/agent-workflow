@@ -4,68 +4,39 @@ description: Scan a codebase for deepening opportunities, present them as a visu
 disable-model-invocation: true
 ---
 
-# Improve Codebase Architecture
+Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones, for testability and AI-navigability.
 
-Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
+Call the Skill tool with "codebase-design" first and use its vocabulary exactly in every suggestion. Name domain concepts in the language of `GLOSSARY.md` ("the Order intake module", not "the FooBarHandler" or "the Order service"); it names good seams. ADRs in `docs/adr/` record decisions to respect, not re-litigate.
 
-This command is _informed_ by the project's domain model and built on a shared design vocabulary:
+## 1. Explore
 
-- Call the Skill tool with "codebase-design" for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or "boundary."
-- The domain language in `GLOSSARY.md` gives names to good seams; ADRs in `docs/adr/` record decisions this command should not re-litigate.
+**Scope before you scan (YAGNI)**: deepening pays off through future changes, so weight recently changed code.
 
-## Process
+- The user named a direction (module, subsystem, pain point): take it.
+- Otherwise walk back a good stretch of `git log --oneline` and let the hot spots, the files and areas that keep coming up, pull attention first. Scattered changes with no hot spot: widen the net.
 
-### 1. Explore
+Read `GLOSSARY.md` and the ADRs in the area, then spawn a sub-agent with a fresh context to walk the code organically, noting friction:
 
-**Scope before you scan: YAGNI.** Deepening a module pays off by making future changes to it easier, so put extra weight on the parts of the codebase that have recently changed. Decide *where* to look before you look:
+- Understanding one concept means bouncing between many small modules.
+- **Shallow** modules: interface nearly as complex as the implementation.
+- Pure functions extracted for testability while the bugs hide in how they're called (no **locality**).
+- Tightly coupled modules leaking across their seams.
+- Code untested, or hard to test through its current interface.
 
-- If the user named a direction (a module, a subsystem, a pain point), take it, and skip the inference below.
-- Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
+Apply the **deletion test** to every suspect: deletion that concentrates complexity is the signal.
 
-Read the project's domain glossary (`GLOSSARY.md`) and any ADRs in the area you're touching first.
+## 2. Report the candidates
 
-Then spawn a sub-agent with a fresh context window to walk the codebase. Don't follow rigid heuristics; explore organically and note where you experience friction:
+Build the report from [HTML-REPORT.md](HTML-REPORT.md) at `/tmp/scratch/<repo-name>/architecture-review-<timestamp>.html`, a fresh file each run. Open it (`xdg-open <path>`) and give the user its absolute path.
 
-- Where does understanding one concept require bouncing between many small modules?
-- Where are modules **shallow**, with an interface nearly as complex as the implementation?
-- Where have pure functions been extracted just for testability, but the real bugs hide in how they're called (no **locality**)?
-- Where do tightly-coupled modules leak across their seams?
-- Which parts of the codebase are untested, or hard to test through their current interface?
+Surface a candidate that contradicts an ADR only when the friction warrants reopening the ADR, and mark it in its card ("contradicts ADR-0007, but worth reopening because…").
 
-Apply the **deletion test** to anything you suspect is shallow: would deleting it concentrate complexity, or just move it? A "yes, concentrates" is the signal you want.
+Stop at candidates; interfaces come in step 3. Ask: "Which of these would you like to explore?"
 
-### 2. Present candidates as an HTML report
+## 3. Grilling loop
 
-Write a self-contained HTML file to `/tmp/scratch/<repo-name>/architecture-review-<timestamp>.html`, so nothing lands in the repo and each run gets a fresh file. Open it for the user (`xdg-open <path>`) and tell them the absolute path.
+Once the user picks, call the Skill tool for "grilling" and "domain-modeling", and walk the decision tree: constraints, dependencies, the deepened module's shape, what sits behind the seam, which tests survive. Hold every decision to `CLAUDE.md`'s **Valid states only**. As decisions crystallise:
 
-The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via CDN** for diagrams where a graph/flow/sequence reliably communicates the structure. Mix Mermaid with hand-crafted CSS/SVG visuals: use Mermaid when relationships are graph-shaped (call graphs, dependencies, sequences), and hand-built divs/SVG when you want something more editorial (mass diagrams, cross-sections, collapse animations). Each candidate gets a **before/after visualisation**. Be visual.
-
-For each candidate, render a card with:
-
-- **Files**: which files/modules are involved
-- **Problem**: why the current architecture is causing friction
-- **Solution**: plain English description of what would change
-- **Benefits**: explained in terms of locality and leverage, and how tests would improve
-- **Before / After diagram**: side-by-side, custom-drawn, illustrating the shallowness and the deepening
-- **Recommendation strength**: one of `Strong`, `Worth exploring`, `Speculative`, rendered as a badge
-
-End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
-
-**Use GLOSSARY.md vocabulary for the domain, and the `/codebase-design` vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module," not "the FooBarHandler," and not "the Order service."
-
-**ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007, but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
-
-See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
-
-Do NOT propose interfaces yet. After the file is written, ask the user: "Which of these would you like to explore?"
-
-### 3. Grilling loop
-
-Once the user picks a candidate, call the Skill tool twice, for "grilling" and "domain-modeling". Walk the decision tree with them: constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
-
-Side effects happen inline as decisions crystallize:
-
-- **Naming a deepened module after a concept not in `GLOSSARY.md`?** Add the term to `GLOSSARY.md`. Create the file lazily if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update `GLOSSARY.md` right there.
-- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
-- **Want to explore alternative interfaces for the deepened module?** Call the Skill tool with "codebase-design" and use its design-it-twice parallel sub-agent pattern.
+- A deepened module named after a concept missing from `GLOSSARY.md`, or a term sharpened: update `GLOSSARY.md` there and then.
+- The user rejects the candidate for a reason a future explorer would need to avoid re-suggesting it: offer "Want me to record this as an ADR so future architecture reviews don't re-suggest it?" Skip ephemeral ("not worth it right now") and self-evident reasons.
+- Alternative interfaces wanted: follow [`../codebase-design/DESIGN-IT-TWICE.md`](../codebase-design/DESIGN-IT-TWICE.md).
