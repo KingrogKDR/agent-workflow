@@ -24,6 +24,10 @@ Every file you change leaves without disallowed comments: strip each comment in 
 
 This applies only to code the repo owns. Never touch comments in `vendor/`, `node_modules/`, generated code, or any other third-party or tool-managed directory, even when your change regenerates or updates files there.
 
+## Valid and invalid states
+
+Validate only at trust boundaries: user input, external APIs, files, the network. Inside them, trust what is already valid: write no guard, fallback, null check or try/catch for a state the system cannot reach, and let one that is reached crash loudly so the bug surfaces. Make an invalid state unrepresentable in types (an enum over two booleans) only when the type is no bigger than the guard it replaces.
+
 ## Functions
 
 Logic lives inline at its call site, so a reader follows one linear function top to bottom. Extract a function only when the same logic is used in at least two places. A function the language or framework requires (an interface method, a handler, `main`, a test function, a callback) is exempt.
