@@ -30,7 +30,7 @@ Take the first that exists:
 
 List every repo file documenting how code should be written; `CODING_STANDARDS.md` and `CONTRIBUTING.md` are on it when they exist. Add:
 
-- [`../CODE-STYLE.md`](../CODE-STYLE.md), binding like a repo standard. Hard violations: a comment it disallows anywhere in a changed file (old ones included), a function extracted for a single call site, a test of glue, trivial code or a third-party dependency. Where a repo standard demands what it rules out (a linter requiring doc comments), the repo wins on that point.
+- [`../CODE-STYLE.md`](../CODE-STYLE.md), binding like a repo standard. Hard violations: a disallowed or stale comment in touched code, a missing interface comment on a public contract that goes beyond its signature, a shallow function extracted for a single caller, a swallowed error, a test of glue, trivial code or a third-party dependency. Where a repo standard conflicts with it, the repo wins on that point.
 - The **smell baseline**, [`SMELLS.md`](SMELLS.md).
 
 ## 4. Spawn both sub-agents
