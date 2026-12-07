@@ -25,7 +25,7 @@ Refer to these files by absolute path, so they resolve from every worktree.
 
 ## Scratch
 
-Throwaway work (pseudocode, verification harnesses, prototype output) goes to `/tmp/scratch/<repo-name>/`, `<repo-name>` being the git root's folder name. It is cleared on reboot, and lives in neither the repo nor the vault.
+Throwaway work (pseudocode, verification harnesses, prototype output) goes to `/tmp/scratch/<repo-name>/`, `<repo-name>` being the git root's folder name. It is cleared on reboot, and lives in neither the repo nor the vault. To edit it beside the code, symlink `<git-root>/.scratch` to it and add `.scratch` to `.git/info/exclude`; recreate the target directory when the link dangles after a reboot.
 
 ## Attribution
 

@@ -14,7 +14,7 @@ Stay **terse**: say what the user needs to understand or fix, once, with enough 
 ## Files
 
 - **Practice log**: `~/Documents/Obsidian/code-practice/<language>/LOG.md`, one per language the ticket touches, in the format of [LOG-FORMAT.md](LOG-FORMAT.md).
-- **Logic scratch**: `/tmp/scratch/<repo-name>/logic/<ticket-slug>.md`.
+- **Logic scratch**: `<git-root>/.scratch/logic/<ticket-slug>.md`, through the scratch symlink, so the user edits it beside the code.
 
 Read each file once per session, and open only the source files the ticket touches.
 
