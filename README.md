@@ -8,6 +8,7 @@ skills/
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── implement/     # implement a ticket or spec
 ├── code-review/   # two-axis review: standards and spec
+├── study/       # learn a codebase or distributed system by predicting, then checking
 ├── to-spec/  to-tickets/  drive/  tdd/  pr/  research/  diagnosing-bugs/  domain-modeling/
 └── prototype/  resolving-merge-conflicts/  improve-codebase-architecture/  …
 ```
