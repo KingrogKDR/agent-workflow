@@ -27,4 +27,6 @@ Done when the frontier is empty: every branch visited, nothing silently assumed.
 
 ## Brainstorming
 
-When the user wants to brainstorm, or a frontier question has no obvious answer, diverge before you converge: list every option you can think of, odd ones included, with no recommended answer, and ask for the user's own. Write them to `brainstorm.md` in the feature folder, or `/tmp/scratch/<repo-name>/brainstorm.md` without one, keeping rejected options and why. Recommend only once the user has added theirs or asks for a pick.
+When the user wants to brainstorm, or a frontier question has no obvious answer, diverge before you converge. Ask for the user's ideas first, so yours don't anchor theirs. Then add yours, odd ones included, with no recommended answer: build on theirs, borrow from other domains, invert assumptions, recombine. Your list is a floor, never complete: the user's experience reaches ideas yours can't.
+
+Write them to `brainstorm.md` in the feature folder, or `/tmp/scratch/<repo-name>/brainstorm.md` without one, keeping rejected options and why. It stays open: add to it whenever the user does. Recommend only when the user asks for a pick.
