@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: "Grill the user relentlessly about a plan, decision or idea: use when they want to stress-test their thinking or say 'grill'."
+description: "Grill the user relentlessly about a plan, decision or idea: use when they want to stress-test their thinking, brainstorm, or say 'grill'."
 ---
 
 Interview the user relentlessly until you reach a shared understanding, mapped as a **design tree**: every decision branches into the decisions that hang off it.
@@ -24,3 +24,7 @@ Answers push the frontier outward: recompute it and ask the next round. A questi
 **Facts** are yours to find; **decisions** are the user's. When a frontier question needs a fact from the environment (filesystem, tools), dispatch a sub-agent with a fresh context to find it, and ask the user only what lookup can't answer. A running exploration is an unsettled prerequisite: only the questions downstream of it wait; ask the rest of the frontier now. Put each decision to the user and wait.
 
 Done when the frontier is empty: every branch visited, nothing silently assumed. Act on it only once the user confirms the shared understanding.
+
+## Brainstorming
+
+When the user wants to brainstorm, or a frontier question has no obvious answer, diverge before you converge: list every option you can think of, odd ones included, with no recommended answer, and ask for the user's own. Write them to `brainstorm.md` in the feature folder, or `/tmp/scratch/<repo-name>/brainstorm.md` without one, keeping rejected options and why. Recommend only once the user has added theirs or asks for a pick.
