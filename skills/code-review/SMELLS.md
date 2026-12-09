@@ -19,3 +19,12 @@ Each reads _what it is_ → _how to fix_; match it against the diff:
 - **Message Chains**: long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.
 - **Middle Man**: a class or function that mostly delegates onward. → cut it, call the real target directly.
 - **Refused Bequest**: a subclass or implementer ignoring or overriding most of what it inherits. → drop the inheritance, use composition.
+
+## Numeric triggers
+
+Thresholds from ESLint/oxlint's complexity rules; the repo's linter config overrides them. Each is a judgement call like the smells above:
+
+- **Deep Nesting**: blocks nested more than 3 levels. → guard clauses, or extract a deep function.
+- **Long Parameter List**: more than 4 parameters. → look for a Data Clump.
+- **Branchy Function**: cyclomatic complexity above 10. → a lookup table, polymorphism, or one function per case.
+- **Large File**: over 500 lines _and_ mixing concerns; test, data and generated files are exempt. → split by concern (see Divergent Change).

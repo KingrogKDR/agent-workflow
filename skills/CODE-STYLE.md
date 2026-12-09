@@ -8,7 +8,7 @@ Where rules conflict, the first source wins: the repo's enforced tooling (linter
 
 ## Idiomatic code
 
-Write each language the way its community does: its official style guide and formatter, its naming conventions, its standard project layout, its error-handling idioms, and its standard library before a dependency.
+Write each language the way its community does: its official style guide and formatter, its naming conventions, its standard project layout, and its error-handling idioms.
 
 ## Self-documenting code
 
@@ -44,11 +44,13 @@ retries++
 
 ## Valid and invalid states
 
-Validate only at trust boundaries: user input, external APIs, files, the network. Inside them, trust what is already valid: write no guard, fallback, null check or try/catch for a state the system cannot reach, and let one that is reached crash loudly so the bug surfaces. Make invalid states unrepresentable in types (an enum over two booleans, a sum type for a status) wherever the state crosses a module's interface or persists.
+Validate only at trust boundaries: user input, external APIs, files, the network. Inside them, trust what is already valid: write no guard, fallback, null check or try/catch for a state the system cannot reach, and let one that is reached crash loudly so the bug surfaces. Make invalid states unrepresentable in types (an enum over two booleans, a sum type for a status) wherever the state crosses a module's interface or persists. A silent fallback (`?? default`, `|| []`), a cast (`as`, `any`, `!`) or an optional field that papers over an unclear invariant is such a guard: state the invariant in the type instead.
 
 ## Errors
 
 Handle or propagate every error; none is swallowed. Each boundary an error crosses adds context: what failed and with which input (`load invoice 4711: read config.yaml: permission denied`). Expected failures at trust boundaries (timeouts, bad input, missing files) are handled there; everything else propagates.
+
+A multi-step update leaves a valid state when any step fails: make it atomic (a transaction, write-then-rename) or order it so every intermediate state is valid.
 
 ## Observability
 
@@ -65,6 +67,36 @@ def add_tax(total): return total * TAX_RATE + total
 # Good: deep; the caller reads one step, the proration rules stay hidden.
 def prorated_charge(plan, period, usage): ...
 ```
+
+## Simplicity
+
+Build for the need the spec has today; the next need arrives with its own change. Hard violations:
+
+- an interface, abstract type or generic with one implementation or one use;
+- a parameter, option or flag that no caller sets differently;
+- a layer, wrapper or helper that only passes calls on;
+- a design pattern (factory, strategy, builder) where a plain function or value does the job.
+
+Before adding code, look for **code judo**: a restructuring that keeps behaviour and makes branches, helpers, modes or layers disappear. Prefer it to the addition.
+
+## Architecture
+
+Hard violations:
+
+- an import cycle, at any depth;
+- a dependency pointing away from the domain: domain code importing infrastructure, UI or framework code;
+- a module's internals imported from outside it, past its public entry;
+- a feature check (a feature flag, `if tenant == …`) inside shared code; it lives in the feature;
+- a change that grows a file past 1,000 lines without stating why it stays whole.
+
+Judgement calls:
+
+- **Spaghetti growth**: a new special case bolted onto existing branching (an `if` for one customer, a flag for one caller). → fold the cases into one policy, map or state machine.
+- **Barrel files** re-exporting a whole tree. → import from the defining module; the repo's convention wins.
+
+## Dependencies
+
+Add a third-party package only when the standard library or about 50 lines of your own code cannot do the job, and only one that is maintained, widely used and license-compatible. Pin it through the lockfile. Wrap it at the trust boundary, so its types never cross your module's interface. The change adding it states why in its PR description.
 
 ## Tests
 

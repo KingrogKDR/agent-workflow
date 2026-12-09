@@ -8,6 +8,7 @@ skills/
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── implement/     # implement a ticket or spec
 ├── code-review/   # two-axis review: standards and spec
+├── understand-pr/ # gate a PR on understanding every hunk; reject oversized ones
 ├── study/       # learn a codebase or distributed system by predicting, then checking
 ├── to-spec/  to-tickets/  drive/  tdd/  pr/  research/  diagnosing-bugs/  domain-modeling/
 └── prototype/  resolving-merge-conflicts/  improve-codebase-architecture/  …
@@ -27,4 +28,4 @@ ln -s ~/Documents/agent-workflow/CLAUDE.md ~/.claude/CLAUDE.md
 
 ## Credits
 
-Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `resolving-merge-conflicts` and `improve-codebase-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md).
+Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `resolving-merge-conflicts` and `improve-codebase-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md). `CODE-STYLE.md`'s Simplicity and Architecture rules borrow from Cursor's [thermo-nuclear code quality review](https://github.com/cursor/plugins/tree/main/thermos), and `SMELLS.md`'s numeric triggers from [oxlint](https://oxc.rs/docs/guide/usage/linter/rules)'s complexity rules.

@@ -30,14 +30,14 @@ Take the first that exists:
 
 List every repo file documenting how code should be written; `CODING_STANDARDS.md` and `CONTRIBUTING.md` are on it when they exist. Add:
 
-- [`../CODE-STYLE.md`](../CODE-STYLE.md), binding like a repo standard. Hard violations: a disallowed or stale comment in touched code, a missing interface comment on a public contract that goes beyond its signature, a shallow function extracted for a single caller, a swallowed error, a test of glue, trivial code or a third-party dependency. Where a repo standard conflicts with it, the repo wins on that point.
+- [`../CODE-STYLE.md`](../CODE-STYLE.md), binding like a repo standard. Hard violations: a disallowed or stale comment in touched code, a missing interface comment on a public contract that goes beyond its signature, a shallow function extracted for a single caller, a swallowed error, a test of glue, trivial code or a third-party dependency, a silent fallback or cast hiding an invariant, a half-applied multi-step update, and every hard violation listed under Simplicity, Architecture and Dependencies. Where a repo standard conflicts with it, the repo wins on that point.
 - The **smell baseline**, [`SMELLS.md`](SMELLS.md).
 
 ## 4. Spawn both sub-agents
 
 Issue both calls together, in the foreground. Give each the diff command and commit list, plus:
 
-**Standards**: the standards file list, with `CODE-STYLE.md` and `SMELLS.md` pasted in full (it has no other access to them), and the brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard, citing the standard (file + rule); and (b) any baseline smell, named, with the hunk quoted. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+**Standards**: the standards file list, with `CODE-STYLE.md` and `SMELLS.md` pasted in full (it has no other access to them), and the brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard, citing the standard (file + rule); and (b) any baseline smell, named, with the hunk quoted. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Rank structural regressions (architecture, coupling, spaghetti growth) first, and prefer a few high-conviction findings to many nits. Skip anything tooling enforces. Under 400 words."
 
 **Spec**: the spec's path or fetched contents; the contents of `~/Documents/Obsidian/features/<Feature-Name>/STATE.md` if it exists (its decisions are agreed spec, so behaviour they cover is not scope creep); and the brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but wrongly. Quote the spec line for each finding. Under 400 words."
 
