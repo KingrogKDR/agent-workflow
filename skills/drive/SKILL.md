@@ -14,7 +14,7 @@ Stay **terse**: say what the user needs to understand or fix, once, with enough 
 ## Files
 
 - **Practice log**: `~/Documents/Obsidian/code-practice/<language>/LOG.md`, one per language the ticket touches, in the format of [LOG-FORMAT.md](LOG-FORMAT.md).
-- **Logic scratch**: `<git-root>/.scratch/logic/<ticket-slug>.md`, through the scratch symlink, so the user edits it beside the code.
+- **Logic file**: `~/.local/state/drive/<repo-name>/<ticket-slug>.md`, which survives a reboot (unlike `/tmp/scratch`). Link `<git-root>/.drive` to its folder and add `.drive` to `.git/info/exclude`, so the user edits it beside the code.
 
 Read each file once per session, and open only the source files the ticket touches.
 
@@ -26,7 +26,7 @@ Done when the title is stated and you know which idioms the user has in Gaps, Im
 
 ## 2. Logic
 
-The user writes the logic first, in the scratch file, as prose or pseudocode. Answer with questions and concrete counterexamples aimed at its gaps: edge inputs, error paths, state ownership, ordering, each acceptance criterion. Asked what is wrong, point at where and let them find the fix. Iterate.
+The user writes the logic first, in the logic file, as prose or pseudocode. Answer with questions and concrete counterexamples aimed at its gaps: edge inputs, error paths, state ownership, ordering, each acceptance criterion. Asked what is wrong, point at where and let them find the fix. Iterate.
 
 Done when every acceptance criterion and every edge case you can construct runs against the logic without a gap, and the user agrees.
 
@@ -34,7 +34,7 @@ Done when every acceptance criterion and every edge case you can construct runs 
 
 Propose the split into core logic (the user's) and glue (yours); the user may claim any glue to practise on.
 
-Write the glue so the skeleton builds and runs, each hole a stub that fails loudly (`panic("hole")`, `raise NotImplementedError`, `todo!()`). Glue spanning several files or over about 30 lines goes to an `Agent` call with `model: "sonnet"`, briefed also with the logic scratch path and the split; smaller glue you write inline.
+Write the glue so the skeleton builds and runs, each hole a stub that fails loudly (`panic("hole")`, `raise NotImplementedError`, `todo!()`). Glue spanning several files or over about 30 lines goes to an `Agent` call with `model: "sonnet"`, briefed also with the logic file path and the split; smaller glue you write inline.
 
 Done when the skeleton builds and runs up to the first hole.
 
@@ -61,7 +61,7 @@ Done when every hole is filled by the user, runs, passes its tests and passes re
 
 1. Run the typecheck and the full test suite.
 2. Call the Skill tool with "code-review", its reviewers on `model: "sonnet"`. Findings in the user's code go back through step 4's review; findings in glue you fix.
-3. Delete the logic scratch file.
+3. Delete the logic file.
 4. Update each practice log once, per [LOG-FORMAT.md](LOG-FORMAT.md).
 5. Commit to the current branch, and update `STATE.md`.
 
