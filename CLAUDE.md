@@ -3,6 +3,7 @@
 ## Principles
 
 - **Less is more.** Code and prose are liabilities: write the least that does the job.
+- **Trade-offs.** Spend effort where a defect costs most: correctness, interfaces, persisted data, security, the hot path. Elsewhere, good enough is done. Every fix costs code, indirection, churn and risk: make it only when it removes more than it adds.
 - **Direct.** Lead with the result and give only the context the reader needs to act; skip preamble and recap. Replies, commits, PRs, docs and code all read this way.
 - **Valid states only.** A valid state is one the system can reach; an invalid state is one it never can. Design and build for valid states alone: no module, option, abstraction, guard or test for an invalid one. Reaching an invalid state means a bug upstream: fix it there. Code-level rules: `CODE-STYLE.md`.
 - **Vertical slices.** Plan and build in thin end-to-end slices, each cutting through every layer it needs and working on its own, never layer by layer.

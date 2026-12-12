@@ -7,7 +7,7 @@ metadata:
   author: KingrogKDR
 ---
 
-The user **explains**; the code checks them. A change merges only once they understand every hunk, whether a colleague's PR or their own branch. Approval belongs to step 4 alone: never approve, merge, or draft an approval before then.
+The user **explains**; the code checks them. A change, a colleague's PR or their own branch, merges only once they understand every hunk. Approval belongs to step 4 alone: never approve, merge, or draft an approval before then.
 
 Stay **terse**: questions and evidence, no lectures. The user explains a hunk before you do.
 
@@ -23,15 +23,15 @@ Over 400 lines: stop here. Draft a split into vertical slices, each working on i
 
 Done when the count, its exclusions and the verdict are stated.
 
-## 2. Review in the background
+## 2. Review and simulate in the background
 
-Spawn a background `Agent` running [`code-review`](../code-review/SKILL.md) on the same diff. Its findings become questions in step 3, never a verdict handed to the user.
+On the same diff, spawn two background `Agent`s: one running [`code-review`](../code-review/SKILL.md), one building the **simulation** in [`SIMULATE.md`](SIMULATE.md). Their findings become questions in step 3, never a verdict handed to the user.
 
 ## 3. Walk the hunks
 
 Order hunks for reading: types and interfaces, then their implementation, then callers, then tests. Trivial hunks (imports, renames, formatting) pass as one batch on a single confirmation.
 
-For each hunk, the user says in their own words what it does and why it exists, then answers one prediction question you pick: an edge input, a failure path, "why not the simpler X?", or a code-review finding on that hunk. Check both against the code; on a miss, point where to look and let them find it, then mark the hunk `passed`.
+For each hunk, the user says in their own words what it does and why it exists, then answers one prediction question you pick: an edge input, a failure path, "why not the simpler X?", "is this change worth its cost?", or a code-review finding on that hunk. Check both against the code; on a miss, point where to look and let them find it, then mark the hunk `passed`.
 
 When the code cannot answer why, even with your help, the change has a defect: on a colleague's PR, draft a review comment for the author; on the user's branch, they fix the code or add a why comment.
 
@@ -39,4 +39,4 @@ Done when every hunk is `passed`.
 
 ## 4. Clear
 
-Report hunks passed, code-review findings per axis, and drafted comments. Only now may the user approve or merge.
+Report hunks passed, code-review findings per axis, the simulation table (or why it was skipped), and drafted comments. Only now may the user approve or merge.
