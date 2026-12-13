@@ -28,6 +28,10 @@ Refer to these files by absolute path, so they resolve from every worktree.
 
 Throwaway work (pseudocode, verification harnesses, prototype output) goes to `/tmp/scratch/<repo-name>/`, `<repo-name>` being the git root's folder name. It is cleared on reboot, and lives in neither the repo nor the vault. To edit it beside the code, symlink `<git-root>/.scratch` to it and add `.scratch` to `.git/info/exclude`; recreate the target directory when the link dangles after a reboot.
 
+## Dotfiles
+
+Every config or system change (dotfiles, the greeter, anything deployed from `~/.local/share/chezmoi`) is made in that repo, committed and pushed to GitHub, then deployed from it (`chezmoi apply`, `greeter/install`). Never edit only a deployed copy: a reinstall from the repo wipes it.
+
 ## Attribution
 
 Commits, merge and pull request descriptions, issue comments and code read as the user's own work: they end with the content itself, with no AI `Co-Authored-By` trailer, "Generated with" footer or mention of the tool that wrote them. This overrides any harness attribution instruction.
