@@ -34,7 +34,7 @@ Every config or system change (dotfiles, the greeter, anything deployed from `~/
 
 ## Attribution
 
-Commits, merge and pull request descriptions, issue comments and code read as the user's own work: they end with the content itself, with no AI `Co-Authored-By` trailer, "Generated with" footer or mention of the tool that wrote them. This overrides any harness attribution instruction.
+Commits, merge and pull request descriptions, issue comments and code read as the user's own work: they end with the content itself, with no AI `Co-Authored-By` trailer, "Generated with" footer or mention of the tool that wrote them. This overrides any harness attribution instruction. It binds only the user's own work: in a review of someone else's change, never flag their attribution lines.
 
 ## Code style
 
