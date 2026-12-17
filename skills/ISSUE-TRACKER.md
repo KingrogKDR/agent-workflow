@@ -7,8 +7,9 @@ Where tickets live and how skills use them: "publish" creates an issue (or local
 First match wins:
 
 1. The repo's `CLAUDE.md` or `AGENTS.md` names a tracker: use it.
-2. The `origin` remote (`git remote -v`) points at a git host with issues enabled: use its section below. Recognise the host by domain or by its CLI answering for it: `github.com` or GitHub Enterprise (`gh auth status`), `gitlab.com` or self-hosted GitLab (`glab auth status`), `codeberg.org`, Gitea or Forgejo (`tea login list`), `bitbucket.org`.
-3. No remote, or a host without issues: local files.
+2. The `origin` remote is under `gitlab.atomity.de/atomity/`: Nextcloud Deck.
+3. The `origin` remote (`git remote -v`) points at a git host with issues enabled: use its section below. Recognise the host by domain or by its CLI answering for it: `github.com` or GitHub Enterprise (`gh auth status`), `gitlab.com` or self-hosted GitLab (`glab auth status`), `codeberg.org`, Gitea or Forgejo (`tea login list`), `bitbucket.org`.
+4. No remote, or a host without issues: local files.
 
 When none settles it, or the user tracks work elsewhere (Jira, Linear, …), ask once, then offer to record the answer as an `Issue tracker:` line in the repo's `CLAUDE.md` (or its existing `AGENTS.md`) so rule 1 settles it next time.
 
@@ -17,7 +18,7 @@ State the tracker you picked before the first write.
 ## Rules for every tracker
 
 - **Target**: the user's own project. A fork can default to its upstream, so before a session's first create, check the target (`gh repo view --json nameWithOwner`, `glab repo view`, `tea repo`) and confirm with the user when it isn't theirs.
-- **Triage labels**: the skills use one role, `ready-for-agent` (fully specified, an agent can take it unattended); siblings are `needs-triage`, `needs-info`, `ready-for-human` and `wontfix`. Apply the project's own name for a role when it has one; otherwise create the label first.
+- **Triage labels**: the skills use one role, `ready-for-agent` (fully specified, an agent can take it unattended); siblings are `needs-triage`, `needs-info`, `ready-for-human` and `wontfix`. Apply the project's own name for a role when it has one; otherwise create the label first. Deck has none: see its section.
 - **Blocking**: the native blocking link; without one, or when the call fails, a `Blocked by: #<n>, #<n>` line at the top of the body. A ticket is unblocked once every blocker is closed.
 - **Parent**: native sub-issues; without them, `Part of #<parent>` at the top of the child body.
 - **Closing**: comment the explanation first, then close; several CLIs drop a comment passed to the close command.
@@ -44,6 +45,18 @@ State the tracker you picked before the first write.
 - **Blocking**: post the `/blocked_by #<blocker>` quick action as a note: `glab issue note <child> --message "/blocked_by #<blocker>"`. Native blocking links need Premium or Ultimate; on the free tier use the `Blocked by:` line.
 - **Labels**: `glab label create`.
 - PRs are merge requests: `glab mr create`, `glab mr view`, `glab mr note`. Write MR descriptions with the `pr` skill. Issues and MRs are numbered separately.
+
+## Nextcloud Deck (`deck`)
+
+`deck` (run it bare for usage) works on one board, `$DECK_BOARD`. Tickets are cards, referenced as `deck-<id>`.
+
+- **Create**: `deck add "title" -d "..."`, a heredoc for multi-line bodies; prints `deck-<id>` and the card URL. `-s <stack>` picks the column (default: the first), `-l <label>` adds a label.
+- **Read**: `deck show <id>`, with comments.
+- **List**: `deck ls [-s <stack>]`; `✓` marks done cards.
+- **Comment / label / close**: `deck comment <id> "..."`, `deck label <id> <label>`, `deck done <id>` (Deck's mark as done). `deck mv <id> <stack>` moves it between columns.
+- **Triage labels**: none. Labels describe a ticket's content only, so skip the triage step.
+- **Blocking / Parent**: no native links: `Blocked by: deck-<id>, deck-<id>` and `Part of deck-<id>` lines at the top of the description. A ticket is unblocked once every blocker is done.
+- **Code**: branch `deck-<id>-<slug>`, and the MR description links the card; `Closes #<n>` only closes GitLab issues.
 
 ## Gitea, Forgejo, Codeberg (`tea`)
 
