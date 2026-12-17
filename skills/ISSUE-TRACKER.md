@@ -53,7 +53,8 @@ State the tracker you picked before the first write.
 - **Create**: `deck add "title" -d "..."`, a heredoc for multi-line bodies; prints `deck-<id>` and the card URL. `-s <stack>` picks the column (default: the first), `-l <label>` adds a label.
 - **Read**: `deck show <id>`, with comments.
 - **List**: `deck ls [-s <stack>]`; `✓` marks done cards.
-- **Comment / label / close**: `deck comment <id> "..."`, `deck label <id> <label>`, `deck done <id>` (Deck's mark as done). `deck mv <id> <stack>` moves it between columns.
+- **Comment / label**: `deck comment <id> "..."`, `deck label <id> <label>`. `deck mv <id> <stack>` moves it between columns (To Do, In Progress, Done).
+- **Close**: delivered: `deck done <id>` (Deck's mark as done) and `deck mv <id> Done`. Dropped: comment why, `deck archive <id>`, and update the `Blocked by:` lines of the tickets it blocked.
 - **Triage labels**: none. Labels describe a ticket's content only, so skip the triage step.
 - **Blocking / Parent**: no native links: `Blocked by: deck-<id>, deck-<id>` and `Part of deck-<id>` lines at the top of the description. A ticket is unblocked once every blocker is done.
 - **Code**: branch `deck-<id>-<slug>`, and the MR description links the card; `Closes #<n>` only closes GitLab issues.
