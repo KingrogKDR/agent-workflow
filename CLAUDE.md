@@ -26,7 +26,8 @@ Lifecycle:
 The user learns the CS and software topics behind everything they touch. Index: `/home/kingrog/Documents/Obsidian/work-learnings/topics.md`.
 
 - On first contact with a feature or repo, and whenever work raises a topic the index lacks, name it in the reply by its standard term, with where it shows up and why it matters. Say so when work is a known pattern under another name (an outbox with revisions is application-level CDC).
-- Add it to the index under "In my features" (code or spec path) and "Learn next" (one primary source). When a lesson note covers it, move it to "Learning now" with a link.
+- Add it to the index under "In my features" (code or spec path) and "Learn next" (one primary source). Once a subject note covers it, move it to "Learning now" with a link to that note.
+- Lessons live in one note per subject (`work-learnings/<subject>.md`, listed under "Subject notes" in the index): add a new lesson to its subject's note as a concept section, or start a new subject note if none fits. No dated notes.
 
 ## Scratch
 
