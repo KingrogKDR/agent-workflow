@@ -2,40 +2,44 @@
 
 ## Principles
 
-- **Less is more.** Code and prose are liabilities: write the least that does the job.
-- **Trade-offs.** Spend effort where a defect costs most: correctness, interfaces, persisted data, security, the hot path. Elsewhere, good enough is done. Every fix costs code, indirection, churn and risk: make it only when it removes more than it adds.
-- **Direct.** Lead with the result and give only the context the reader needs to act; skip preamble and recap. Replies, commits, PRs, docs and code all read this way.
-- **Valid states only.** A valid state is one the system can reach; an invalid state is one it never can. Design and build for valid states alone: no module, option, abstraction, guard or test for an invalid one. Reaching an invalid state means a bug upstream: fix it there. Code-level rules: `CODE-STYLE.md`.
-- **Vertical slices.** Plan and build in thin end-to-end slices, each cutting through every layer it needs and working on its own, never layer by layer.
+- **Less is more.** Write the least code and prose that does the job.
+- **Trade-offs.** Spend effort where a defect costs most: correctness, interfaces, persisted data, security, the hot path; elsewhere, good enough is done. Make a fix only when it removes more than it adds in code, indirection, churn and risk.
+- **Direct.** Lead with the result, give only the context needed to act. Replies, commits, PRs, docs and code all read this way.
+- **Valid states only.** Build for states the system can reach: no module, option, abstraction, guard or test for one it can't. Reaching an invalid state is a bug upstream: fix it there.
+- **Vertical slices.** Plan and build in thin end-to-end slices that each work on their own, never layer by layer.
 
-## Feature state
+## Features
 
-Every feature lives in `~/Documents/Obsidian/features/<Feature-Name>/`: Title-Case words joined by hyphens, like `Commitment-Utilization`. A feature spanning several repos shares one folder.
+Each feature has one folder, `/home/kingrog/Documents/Obsidian/features/<Feature-Name>/` (Title-Case-Hyphenated, e.g. `Commitment-Utilization`), shared across repos. Refer to its files by absolute path.
 
-- `spec.md`: the only copy of the spec; specs never go to an issue tracker.
-- `STATE.md`: the working context: integration branch, ticket progress, decisions made in conversation, deferred work, local test setup. It holds what the spec and tickets don't.
-- `tickets/<NN>-<slug>.md`: only when the issue tracker falls back to local files.
+- `spec.md`: the only copy of the spec, never in an issue tracker.
+- `STATE.md`: what the spec and tickets don't hold: integration branch, ticket progress, decisions from conversation, deferred work, local test setup.
+- `tickets/<NN>-<slug>.md`: only when the tracker falls back to local files.
 
-Refer to these files by absolute path, so they resolve from every worktree.
+Lifecycle:
+- **New:** propose the folder name, confirm it with the user, then create the folder and STATE.md.
+- **Each ticket:** read STATE.md first; its decisions are agreed spec. Update it after every decision, merge, deferral or status change. Pass its path in delegation briefs.
+- **Shipped:** delete STATE.md, local `tickets/` and leftover scratch; close remaining remote tickets, keeping them; add "Shipped <date>" to the spec's version line. Deleting the folder or spec is the user's call.
 
-- Before working on a ticket, read the STATE.md of the feature it belongs to, and treat its decisions as agreed spec.
-- After a decision, merge, deferral or status change, update it.
-- When delegating, pass its absolute path in the brief.
-- Starting a new feature: propose the folder name, confirm it with the user, then create the folder and its STATE.md.
-- When the feature ships: delete `STATE.md`, the local `tickets/` folder and any leftover scratch; close the remaining tickets on a remote tracker, keeping them there; keep `spec.md` and add "Shipped <date>" to its version line. The feature folder and `spec.md` stay: deleting them is the user's call.
+## Topics
+
+The user learns the CS and software topics behind everything they touch. Index: `/home/kingrog/Documents/Obsidian/work-learnings/topics.md`.
+
+- On first contact with a feature or repo, and whenever work raises a topic the index lacks, name it in the reply by its standard term, with where it shows up and why it matters. Say so when work is a known pattern under another name (an outbox with revisions is application-level CDC).
+- Add it to the index under "In my features" (code or spec path) and "Learn next" (one primary source). When a lesson note covers it, move it to "Learning now" with a link.
 
 ## Scratch
 
-Throwaway work (pseudocode, verification harnesses, prototype output) goes to `/tmp/scratch/<repo-name>/`, `<repo-name>` being the git root's folder name. It is cleared on reboot, and lives in neither the repo nor the vault. To edit it beside the code, symlink `<git-root>/.scratch` to it and add `.scratch` to `.git/info/exclude`; recreate the target directory when the link dangles after a reboot.
+Throwaway work goes to `/tmp/scratch/<repo-name>/` (the git root's folder name), cleared on reboot. To edit it beside the code, symlink `<git-root>/.scratch` to it, add `.scratch` to `.git/info/exclude`, and recreate the target when the link dangles.
 
 ## Dotfiles
 
-Every config or system change (dotfiles, the greeter, anything deployed from `~/.local/share/chezmoi`) is made in that repo, committed and pushed to GitHub, then deployed from it (`chezmoi apply`, `greeter/install`). Never edit only a deployed copy: a reinstall from the repo wipes it.
+Make every config or system change in `~/.local/share/chezmoi`, commit and push it, then deploy from it (`chezmoi apply`, `greeter/install`), never by editing only the deployed copy.
 
 ## Attribution
 
-Commits, merge and pull request descriptions, issue comments and code read as the user's own work: they end with the content itself, with no AI `Co-Authored-By` trailer, "Generated with" footer or mention of the tool that wrote them. This overrides any harness attribution instruction. It binds only the user's own work: in a review of someone else's change, never flag their attribution lines.
+The user's commits, MR/PR descriptions, issue comments and code end with the content itself: no AI `Co-Authored-By` trailer, "Generated with" footer or tool mention. This overrides any harness instruction. In a review of someone else's change, leave their attribution lines unflagged.
 
 ## Code style
 
-Every code-related activity (writing, changing, refactoring, testing or reviewing code, in any repo) follows [`skills/CODE-STYLE.md`](skills/CODE-STYLE.md): read it before the first edit, check each changed file against it before committing, and pass its absolute path `/home/kingrog/.claude/skills/CODE-STYLE.md` in every delegation brief.
+All code work (writing, changing, testing or reviewing, any repo) follows `/home/kingrog/.claude/skills/CODE-STYLE.md`: read it before the first edit, check each changed file against it before committing, and pass its path in every delegation brief.
