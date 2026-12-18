@@ -52,6 +52,7 @@ State the tracker you picked before the first write.
 
 - **Create**: `deck add "title" -d "..."`, a heredoc for multi-line bodies; prints `deck-<id>` and the card URL. `-s <stack>` picks the column (default: the first), `-l <label>` adds a label.
 - **Read**: `deck show <id>`, with comments.
+- **Edit**: `deck edit <id> -d "..."` replaces the description; read it first with `deck show`.
 - **List**: `deck ls [-s <stack>]`; `✓` marks done cards. `deck ls -a` lists archived ones.
 - **Comment / label / assign**: `deck comment <id> "..."`, `deck label <id> <label>`, `deck assign <id> [nextcloud-user]` and `deck unassign <id> [nextcloud-user]` (default: you). `deck mv <id> <stack>` moves it between columns (To Do, In Progress, Done).
 - **Checklist**: `deck check <id> <text>` ticks the one open `- [ ]` item containing the text, e.g. a GitLab issue reference on a feature card.
