@@ -1,0 +1,44 @@
+{
+  "guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file|read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /home/kingrog/Documents/agent-workflow/adapters/agy/guard_agy.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "checks": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 /home/kingrog/Documents/agent-workflow/adapters/agy/checks_agy.py snapshot",
+        "timeout": 30
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /home/kingrog/Documents/agent-workflow/adapters/agy/checks_agy.py file",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 /home/kingrog/Documents/agent-workflow/adapters/agy/checks_agy.py stop",
+        "timeout": 1800
+      }
+    ]
+  }
+}

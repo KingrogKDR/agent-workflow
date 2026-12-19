@@ -1,15 +1,22 @@
 # agent-workflow
 
-My agent skills, coding standard and global agent instructions for Claude Code.
+My agent skills, coding standard and global agent instructions for Claude Code and Antigravity.
 
 ```text
-CLAUDE.md          # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
-settings.json      # Claude Code settings: the hooks and permission rules that enforce CLAUDE.md
-hooks/             # hook scripts settings.json runs: guard.py (the safety net, see Guard), checks.py (format, lint, test)
-skills/            # one folder per skill; see Skills below
-├── CODE-STYLE.md  # coding standard every code-writing skill follows
-├── LEARNING.md    # rules, hint ladder and log formats the learning skills share
-└── ISSUE-TRACKER.md  # where follow-up issues go
+AGENTS.md              # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
+hooks/                 # shared hook logic: guard.py (the safety net, see Guard), checks.py (format, lint, test)
+adapters/
+├── claude/
+│   └── settings.json  # Claude Code settings: hooks, statusLine and permission rules
+└── agy/
+    ├── rules.md       # Antigravity overrides: Claude→Gemini model mapping and skill tool notes
+    ├── hooks.json     # Antigravity hook config (PreToolUse, PreInvocation, PostToolUse, Stop)
+    ├── guard_agy.py   # PreToolUse adapter delegating to hooks/guard.py
+    └── checks_agy.py  # PreInvocation/PostToolUse/Stop adapter delegating to hooks/checks.py
+skills/                # one folder per skill; see Skills below
+├── CODE-STYLE.md      # coding standard every code-writing skill follows
+├── LEARNING.md        # rules, hint ladder and log formats the learning skills share
+└── ISSUE-TRACKER.md   # where follow-up issues go
 ```
 
 ## Skills
@@ -38,7 +45,7 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `pr` *auto* | a PR or MR needs its description |
 | `resolving-merge-conflicts` | a merge or rebase stopped on conflicts |
 | `retro` | a session went badly and the environment should change so it doesn't again |
-| `writing-for-agents` *auto* | you are writing or editing a skill or `CLAUDE.md` |
+| `writing-for-agents` *auto* | you are writing or editing a skill or `AGENTS.md` |
 
 ### Learning
 
@@ -59,7 +66,7 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 
 ## Guard
 
-`settings.json` runs in acceptEdits mode and allows every shell command, so the agent works without prompts. `hooks/guard.py` is the safety net for what is personal, private or security-relevant:
+`adapters/claude/settings.json` runs in acceptEdits mode and allows every shell command, so the agent works without prompts. `hooks/guard.py` is the safety net for what is personal, private or security-relevant:
 
 - **Asks** before touching secrets (`.env*`, `~/.ssh`, `~/.gnupg`, cloud and forge credentials, password stores, browser profiles, printing the environment), sending data off the machine (`git push`, `curl`/`wget` uploads, `ssh`/`scp`/remote `rsync`, `gh`/`glab` writes, publishing to npm, cargo or docker registries; local dev servers are fine) and changing the system (package installs and removals, system services, permissions outside a repo or `/tmp`).
 - **Denies** root commands (`sudo` and friends: the agent gives you the command to run) and data loss: destructive git commands, force-pushing the default branch, `rm -r` outside a repo or `/tmp`, and skipping the repo's hooks.
@@ -73,14 +80,21 @@ A guard crash asks rather than letting the command through. Edits under `/tmp`, 
 
 ## Install
 
-Clone the repo and point `~/.claude` at it, so edits made by you or an agent are tracked here:
+Clone the repo and point `~/.claude` and `~/.gemini/config` at it, so edits made by you or an agent are tracked here:
 
 ```sh
 git clone git@github.com:KingrogKDR/agent-workflow.git ~/Documents/agent-workflow
-ln -s ~/Documents/agent-workflow/skills ~/.claude/skills
-ln -s ~/Documents/agent-workflow/CLAUDE.md ~/.claude/CLAUDE.md
-ln -s ~/Documents/agent-workflow/settings.json ~/.claude/settings.json
-ln -s ~/Documents/agent-workflow/hooks ~/.claude/hooks
+
+# Claude Code
+ln -sf ~/Documents/agent-workflow/skills ~/.claude/skills
+ln -sf ~/Documents/agent-workflow/AGENTS.md ~/.claude/CLAUDE.md
+ln -sf ~/Documents/agent-workflow/adapters/claude/settings.json ~/.claude/settings.json
+ln -sf ~/Documents/agent-workflow/hooks ~/.claude/hooks
+
+# Antigravity
+ln -sf ~/Documents/agent-workflow/AGENTS.md ~/.gemini/config/AGENTS.md
+ln -sf ~/Documents/agent-workflow/adapters/agy/rules.md ~/.gemini/config/GEMINI.md
+ln -sf ~/Documents/agent-workflow/adapters/agy/hooks.json ~/.gemini/config/hooks.json
 ```
 
 `skills/synced/` is managed by claude.ai skill sync and is not tracked. `hooks/herdr-agent-state.sh` is managed by herdr: a herdr update overwrites it, and the change shows up here as a diff.
