@@ -5,7 +5,7 @@ My agent skills, coding standard and global agent instructions for Claude Code.
 ```text
 CLAUDE.md          # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
 settings.json      # Claude Code settings: the hooks and permission rules that enforce CLAUDE.md
-hooks/             # hook scripts settings.json runs: guard.py (deny, ask, and warn on edits outside an approved plan's `.scratch/scope`), checks.py (format, lint, test)
+hooks/             # hook scripts settings.json runs: guard.py (deny, ask, and warn on edits outside an approved plan's `.scratch/scope`), checks.py (format, lint, test); `python3 hooks/test_guard.py` tests the guard
 skills/            # one folder per skill; see Skills below
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── LEARNING.md    # rules, hint ladder and log formats the learning skills share

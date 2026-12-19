@@ -8,20 +8,15 @@ import fnmatch
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
-DENIED_COMMANDS = [
-    (r"--no-verify\b", "skips the repo's hooks"),
-    (r"\bgit\s+reset\b[^|;&]*--hard\b", "discards uncommitted work"),
-    (r"\bgit\s+checkout\b[^|;&]*\s--\s+\.(\s|$)|\bgit\s+checkout\s+\.(\s|$)", "discards uncommitted work"),
-    (r"\bgit\s+restore\b(?![^|;&]*--staged)[^|;&]*\s\.(\s|$)", "discards uncommitted work"),
-    (r"\bgit\s+clean\b[^|;&]*\s-[a-zA-Z]*f", "deletes untracked files"),
-]
-GIT = r"\bgit\s+(?:-C\s+(?P<dir>\S+)\s+)?"
-FORCE_PUSH = re.compile(GIT + r"push\b[^|;&]*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f\b|\s\+\S)")
-COMMIT = re.compile(GIT + r"commit\b")
-CD = re.compile(r"(?:^|[;&|]\s*)cd\s+(\S+)")
+OPERATORS = set(";&|()")
+SHELLS = {"bash", "sh", "zsh", "fish"}
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"}
+SHORT_FORCE = re.compile(r"^-[a-zA-Z]*f[a-zA-Z]*$")
+SKIP_HOOKS = "--no-" + "verify"
 
 PROSE_EXTENSIONS = {".md", ".txt", ".rst"}
 UNLINKED_TODO = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b(?!\(#\d+\)|\(https?://)")
@@ -79,29 +74,100 @@ def default_branch(cwd):
 
 
 def check_command(command, cwd):
-    for pattern, why in DENIED_COMMANDS:
-        if re.search(pattern, command):
-            decide("deny", f"Blocked by guard: this command {why}. Ask the user to run it themselves if it is really needed.")
-    push = FORCE_PUSH.search(command)
-    if push:
-        repo = repo_of(push, command, cwd)
+    """Denies destructive git commands and asks before risky ones, per git invocation and the repo it runs in."""
+    try:
+        calls = list(invocations(command, cwd))
+    except ValueError:
+        if re.search(r"\bgit\b", command):
+            decide("ask", "The guard could not parse this command, so it cannot check its git calls: approve only if it is safe.")
+        return
+    asks = [reason for directory, argv in calls for reason in check_call(directory, argv)]
+    if asks:
+        decide("ask", asks[0])
+
+
+def invocations(command, cwd):
+    """Yields (directory, argv) for each simple command, following cd, pushd, popd and subshells.
+
+    The directory is None once a cd target can't be resolved (a variable, `cd -`, a missing path),
+    so callers fail closed instead of checking the wrong repo. `bash -c '...'` is walked recursively.
+    """
+    lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    current, subshells, pushed, argv = cwd, [], [], []
+    for token in list(lexer) + [";"]:
+        if not set(token) <= OPERATORS:
+            argv.append(token)
+            continue
+        while argv and re.match(r"^[A-Za-z_]\w*=", argv[0]):
+            argv.pop(0)
+        if argv and argv[0] in ("cd", "pushd"):
+            if argv[0] == "pushd":
+                pushed.append(current)
+            current = change_directory(current, argv[1:])
+        elif argv and argv[0] == "popd":
+            current = pushed.pop() if pushed else None
+        elif argv and os.path.basename(argv[0]) in SHELLS and "-c" in argv[:-1]:
+            script = argv[argv.index("-c") + 1]
+            yield from invocations(script, current) if current else [(None, argv)]
+        elif argv:
+            yield current, argv
+        argv = []
+        if token == "(":
+            subshells.append(current)
+        elif token == ")" and subshells:
+            current = subshells.pop()
+
+
+def change_directory(current, args):
+    if current is None:
+        return None
+    target = args[0] if args else "~"
+    if target == "-" or "$" in target or "`" in target:
+        return None
+    path = os.path.normpath(os.path.join(current, os.path.expanduser(target)))
+    return path if os.path.isdir(path) else None
+
+
+def check_call(directory, argv):
+    """Denies outright; returns the reasons to ask for. Beyond the hook-skipping flag, only `git` calls are checked."""
+    if SKIP_HOOKS in argv:
+        decide("deny", f"Blocked by guard: {SKIP_HOOKS} skips the repo's hooks. Ask the user to run it themselves if it is really needed.")
+    if os.path.basename(argv[0]) != "git":
+        return []
+    i, repo = 1, directory
+    while i < len(argv) and argv[i].startswith("-"):
+        if argv[i] == "-C" and i + 1 < len(argv):
+            repo = os.path.join(repo, os.path.expanduser(argv[i + 1])) if repo else None
+        i += 2 if argv[i] in GIT_OPTIONS_WITH_VALUE else 1
+    if i >= len(argv):
+        return []
+    sub, args = argv[i], argv[i + 1:]
+    keeps_worktree = {"--staged", "-S"} & set(args) and not {"--worktree", "-W"} & set(args)
+    discards = (
+        (sub == "reset" and "--hard" in args)
+        or (sub == "checkout" and "." in args)
+        or (sub == "restore" and "." in args and not keeps_worktree)
+    )
+    if discards:
+        decide("deny", "Blocked by guard: this command discards uncommitted work. Ask the user to run it themselves if it is really needed.")
+    if sub == "clean" and any(a == "--force" or SHORT_FORCE.match(a) for a in args):
+        decide("deny", "Blocked by guard: this command deletes untracked files. Ask the user to run it themselves if it is really needed.")
+    resolved = repo is not None and git(repo, "rev-parse", "--git-dir") != ""
+    if sub == "push" and any(a.startswith("--force") or SHORT_FORCE.match(a) or a.startswith("+") for a in args):
+        if not resolved:
+            return ["Force-push from a directory the guard could not resolve: approve only if it does not target the default branch."]
         target = default_branch(repo)
-        on_default = git(repo, "branch", "--show-current") == target
-        if on_default or re.search(rf"[\s:+]{re.escape(target)}(\s|$)", command):
+        names_target = any(a.lstrip("+") == target or a.endswith(":" + target) for a in args)
+        if names_target or git(repo, "branch", "--show-current") == target:
             decide("deny", f"Blocked by guard: force-push to the default branch `{target}`.")
-    commit = COMMIT.search(command)
-    if commit:
-        repo = repo_of(commit, command, cwd)
+    if sub == "commit":
+        if not resolved:
+            return ["Commit in a directory the guard could not resolve: approve, or rerun it from the repo."]
         allowed = git(repo, "config", "--get", "guard.commitToDefault") == "allow"
         if not allowed and git(repo, "branch", "--show-current") == default_branch(repo):
-            decide("ask", "Commit on the default branch: approve, or have the agent branch first.")
-
-
-def repo_of(match, command, cwd):
-    """Where a matched git command runs: its `-C <dir>`, else the last `cd <dir>` before it, else the session's cwd."""
-    cds = CD.findall(command[:match.start()])
-    target = match.group("dir") or (cds[-1] if cds else "")
-    return os.path.join(cwd, os.path.expanduser(target.strip("'\""))) if target else cwd
+            return ["Commit on the default branch: approve, or have the agent branch first."]
+    return []
 
 
 def added_text(tool_name, tool_input):
