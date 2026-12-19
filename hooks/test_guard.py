@@ -140,6 +140,8 @@ class GuardTest(unittest.TestCase):
             ("git push --force origin feat", self.main, "allow"),
             ("git clean -nfd", self.feature, "allow"),
             (f"echo {skip}", self.feature, "allow"),
+            ("g=git; $g commit -m x", self.exempt, "ask"),
+            ("echo $HOME", self.exempt, "allow"),
         ])
 
     def test_unparseable_git_command_asks(self):

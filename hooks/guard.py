@@ -233,6 +233,8 @@ def short_flags(args, letters_with_value):
 
 def check_call(directory, argv):
     """Returns the (decision, reason) pairs one simple command earns."""
+    if argv and "$" in argv[0]:
+        return [("ask", f"The command name `{argv[0]}` is a variable, so the guard cannot tell what runs: approve only if it is safe.")]
     if not argv or os.path.basename(argv[0]) != "git":
         return []
     repo, sub, args = parse_git(directory, argv)
