@@ -4,7 +4,8 @@
 Modes, each reading its hook payload on stdin:
   snapshot  UserPromptSubmit: fingerprints the working tree, so `stop` can tell whether the turn changed it.
   file      PostToolUse on Edit/Write/MultiEdit: formats and lints the edited file.
-  stop      Stop: typechecks, lints and tests every project the turn touched.
+  stop      Stop: typechecks, lints and tests every project the turn touched, then has Haiku compare
+            the user's request with what the agent did and blocks on any gap.
 
 A repo picks its own commands with an executable `.claude/checks.sh` at its root, called as
 `checks.sh file <path>` or `checks.sh stop`; otherwise commands come from the project's config files.
@@ -22,6 +23,29 @@ OUTPUT_TAIL_LINES = 80
 PROJECT_MARKERS = ["go.mod", "package.json", "pyproject.toml", "Cargo.toml"]
 JS_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 PRETTIER_EXTENSIONS = JS_EXTENSIONS | {".json", ".css", ".scss", ".html", ".yaml", ".yml"}
+REVIEW_MODEL = "claude-haiku-5-5"
+REVIEW_LIMITS = {"request": 6000, "actions": 80, "final": 4000}  # characters, lines, characters
+REVIEW_PROMPT = """You check whether an AI coding agent finished what the user asked in this turn.
+
+Agent's previous message, which the user is answering:
+{replied_to}
+
+User's request:
+{request}
+
+Agent's tool calls, in order:
+{actions}
+
+Agent's final message:
+{final}
+
+Report a gap only when it is clear from the above:
+- part of the request left undone, or reported as done without being done;
+- "done" claimed with no check run that proves it (test, command, reproduction);
+- a shortcut (unlinked TODO, skipped test, suppression, special case) the user did not approve.
+A question back to the user, or a plan awaiting approval, is not a gap. Ignore style.
+
+Reply with JSON only: {{"gaps": []}} when finished, else {{"gaps": ["<one gap per item>"]}}."""
 
 
 def run(args, cwd):
@@ -153,6 +177,61 @@ def changed_paths(repo, since_head):
     return [os.path.join(repo, p) for p in paths]
 
 
+def message_text(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(block["text"] for block in content if block.get("type") == "text")
+
+
+def describe_tool_call(block):
+    tool_input = block["input"]
+    target = tool_input.get("file_path") or tool_input.get("command") or tool_input.get("pattern") or ""
+    return f"{block['name']}: {str(target)[:200]}"
+
+
+def turn_summary(transcript_path):
+    """Returns the agent message the user answered, the user's request, the agent's tool calls since, and its final message."""
+    entries = [json.loads(line) for line in open(transcript_path) if line.strip()]
+    turn_start = max(
+        i for i, e in enumerate(entries)
+        if e.get("type") == "user" and not e.get("isMeta") and message_text(e["message"]["content"]).strip()
+    )
+    replied_to = next(
+        (message_text(e["message"]["content"]) for e in reversed(entries[:turn_start])
+         if e.get("type") == "assistant" and message_text(e["message"]["content"])),
+        "(none)",
+    )
+    actions, final = [], ""
+    for entry in entries[turn_start + 1:]:
+        if entry.get("type") != "assistant":
+            continue
+        content = entry["message"]["content"]
+        actions += [describe_tool_call(b) for b in content if b.get("type") == "tool_use"]
+        final = message_text(content) or final
+    request = message_text(entries[turn_start]["message"]["content"])
+    return (
+        replied_to[-REVIEW_LIMITS["request"]:],
+        request[-REVIEW_LIMITS["request"]:],
+        "\n".join(actions[-REVIEW_LIMITS["actions"]:]) or "(none)",
+        final[-REVIEW_LIMITS["final"]:],
+    )
+
+
+def completion_gaps(transcript_path):
+    replied_to, request, actions, final = turn_summary(transcript_path)
+    prompt = REVIEW_PROMPT.format(replied_to=replied_to, request=request, actions=actions, final=final)
+    # Hooks stay off in the reviewer, or its own Stop would run this check again.
+    result = subprocess.run(
+        ["claude", "-p", "--model", REVIEW_MODEL, "--tools", "", "--no-session-persistence",
+         "--settings", '{"disableAllHooks": true}'],
+        input=prompt, capture_output=True, text=True, cwd="/tmp",
+    )
+    reply = result.stdout
+    if result.returncode != 0 or "{" not in reply:
+        raise RuntimeError(f"completion review failed (exit {result.returncode}): {result.stderr.strip()[-500:]}")
+    return json.loads(reply[reply.index("{"):reply.rindex("}") + 1])["gaps"]
+
+
 def snapshot(payload):
     repo = git_root(payload["cwd"])
     if repo:
@@ -182,22 +261,21 @@ def check_stop(payload):
         return
     script = declared_checks(repo)
     if script:
-        reports = failures([[script, "stop"]], repo)
+        problems = failures([[script, "stop"]], repo)
     else:
         roots = {project_root(p, repo) for p in changed_paths(repo, state["head"])} - {None}
-        reports = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
-    if not reports:
-        state.update(fingerprint=tree_fingerprint(repo), blocks=0)
+        problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
+    if not problems:
+        problems = ["Not finished: " + gap for gap in completion_gaps(payload["transcript_path"])]
+    if problems and state["blocks"] < MAX_STOP_BLOCKS:
+        state["blocks"] += 1
         save_state(payload["session_id"], state)
+        print(json.dumps({"decision": "block", "reason": "The work is not done (CLAUDE.md, Done means proven). Fix the cause, or tell the user why you can't:\n\n" + "\n\n".join(problems)}))
         return
-    if state["blocks"] >= MAX_STOP_BLOCKS:
-        state.update(fingerprint=tree_fingerprint(repo), blocks=0)
-        save_state(payload["session_id"], state)
-        print(json.dumps({"systemMessage": f"Checks still fail after {MAX_STOP_BLOCKS} attempts; the agent stopped without fixing them."}))
-        return
-    state["blocks"] += 1
+    state.update(fingerprint=tree_fingerprint(repo), blocks=0)
     save_state(payload["session_id"], state)
-    print(json.dumps({"decision": "block", "reason": "Checks fail, so the work is not done (CLAUDE.md, Done means proven). Fix the cause, or tell the user why you can't:\n\n" + "\n\n".join(reports)}))
+    if problems:
+        print(json.dumps({"systemMessage": f"Stop checks still fail after {MAX_STOP_BLOCKS} attempts; the agent stopped with them open."}))
 
 
 MODES = {"snapshot": snapshot, "file": check_file, "stop": check_stop}
