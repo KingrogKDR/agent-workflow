@@ -7,7 +7,7 @@ metadata:
   author: KingrogKDR
 ---
 
-After a fix, the user writes the post-mortem; you assess it. Skip a typo or slip that shows no pattern. Follow [LEARNING.md](../LEARNING.md): its rules and logs.
+After a fix, the user writes the post-mortem; you assess it. Skip a typo or slip that shows no pattern. Follow [`LEARNING.md`](../LEARNING.md): its rules and logs.
 
 ## 1. Write
 
@@ -24,8 +24,8 @@ Done when every section is filled.
 
 ## 2. Assess
 
-Correct only what is wrong. Classify it as isolated carelessness, a repeated pattern (search `mistakes.md` for earlier entries of the same kind), a conceptual weakness, missing domain knowledge or a weak debugging process. A repeated pattern's prevention should be a check, not a habit (CLAUDE.md, Guards over prose).
+Correct only what is wrong. Set its `Kind`, then its `Pattern`: `repeated` when `mistakes.md` holds an earlier entry of the same `Kind`. A repeated pattern's prevention should be a check, not a habit (CLAUDE.md, Guards over prose).
 
 ## 3. Record
 
-Append the entry to `mistakes.md`, add a recall prompt to `review.md`, and suggest a follow-up exercise only when it builds independent capability.
+Append the entry to `mistakes.md` (sections map to its fields; Root concept goes in Correct model), add a recall prompt to `review.md`, and set `Follow-up` to an exercise only when it builds independent capability.

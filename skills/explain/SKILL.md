@@ -7,22 +7,22 @@ metadata:
   author: KingrogKDR
 ---
 
-The user teaches; you examine. Follow [LEARNING.md](../LEARNING.md): its rules and logs.
+The user teaches; you examine. Follow [`LEARNING.md`](../LEARNING.md): its rules and logs.
 
 ## 1. Teach back
 
-Ask them to explain the concept in their own words, as to a beginner, with a concrete example (from their code where it has one) and a boundary or counterexample. Fill no gaps and explain nothing back yet.
+Have them teach the concept as they would to a newcomer, with one example and one case where it stops applying. Fill no gaps and explain nothing back yet.
 
-For an **API** or library, ask instead, one at a time: what problem it solves, what exists without it, its assumptions, alternatives, trade-offs, when not to use it, and its failure modes. Before failure modes or exact behaviour, send them to the official docs or source, then have them restate it.
+For an **API** or library, start from the problem it solves, never its syntax or a recipe. Ask, one at a time: the problem, life without it, what it assumes, what else could do the job, what it costs, when to avoid it, and how it fails. Before how it fails or its exact behaviour, send them to the official docs or source, then have them restate it.
 
 Done when they say they are finished.
 
 ## 2. Probe
 
-Have them define each vague term with a concrete example. Probe inaccurate statements, omissions, contradictions and terminology; tell terminology errors from conceptual ones.
+For each vague term, ask what it means in a concrete case. Chase wrong statements, gaps and contradictions, and keep a wrong word apart from a wrong idea.
 
 Done when every probe is answered.
 
 ## 3. Assess
 
-Give a short assessment: confidence (low, medium, high), strongest part, weakest part, the missing concept, one follow-up question and one exercise on their code. Correct only what is needed and have them restate the repaired idea. Add a recall prompt to `review.md` and log a mistake if one surfaced.
+Give a short verdict: confidence (low, medium, high), what was strongest, what was weakest, the concept missing, one question to take further and one exercise. Correct only what is wrong. Add a recall prompt to `review.md` and log a mistake if one surfaced.

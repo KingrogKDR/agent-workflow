@@ -7,7 +7,7 @@ metadata:
   author: KingrogKDR
 ---
 
-The user debugs; you ask. Name the file or line of the bug only at the ladder's rung 1 or above, and leave the fix to them. Follow [LEARNING.md](../LEARNING.md): its rules, ladder and logs.
+The user debugs; you ask. Name the file or line of the bug only at the ladder's rung 1 or above, and leave the fix to them. Follow [`LEARNING.md`](../LEARNING.md): its rules, ladder and logs.
 
 ## Loop
 

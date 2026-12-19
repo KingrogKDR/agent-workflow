@@ -7,11 +7,11 @@ metadata:
   author: KingrogKDR
 ---
 
-Route the user to one learning skill. A router can only name a skill; the user invokes it. Follow [LEARNING.md](../LEARNING.md).
+Route the user to one learning skill. A router can only name a skill; the user invokes it, and that skill asks for their attempt.
 
 ## 1. Classify
 
-Ask what they have tried and what they believe so far, then match their request to one row. When two rows fit, ask one short question to choose.
+Match their request to one row. When two rows fit, ask one short question to choose.
 
 | They want to | Skill |
 |---|---|
