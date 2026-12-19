@@ -527,7 +527,7 @@ def check_permissions(directory, name, args):
 
 def to_local_host(name, args):
     """True when every host curl or wget would reach is this machine; option values like `-o out.json` aren't hosts."""
-    if any(PROXY.match(a) for a in args):
+    if any(PROXY.search(a) for a in args):
         return False
     values, words, skip = TRANSFER_OPTIONS_WITH_VALUE[name], [], False
     for arg in args:
