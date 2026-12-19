@@ -176,6 +176,17 @@ class GuardTest(unittest.TestCase):
             ("git log --format=%H -n 5", self.main, "allow"),
             ("git checkout -b feat2", self.feature, "allow"),
             ("git push -u origin feat", self.feature, "allow"),
+            (f"bash -c 'echo \"$(git reset {hard})\"'", self.feature, "deny"),
+            (f"bash -c 'echo `git reset {hard}`'", self.feature, "deny"),
+            ("bash -c '$g commit -m x'", self.main, "ask"),
+            (f"git -C $HOME/x reset {hard}", self.throwaway, "deny"),
+            (f"find {self.feature} -exec git reset {hard} \\;", self.throwaway, "ask"),
+            (f"echo x | xargs sh -c 'git reset {hard}'", self.throwaway, "ask"),
+            ("git commit -mnote", self.feature, "allow"),
+            ('git commit -m"nothing"', self.feature, "allow"),
+            ("git commit -nm x", self.feature, "deny"),
+            ("find . -name '*.py' | xargs grep -n git", self.feature, "allow"),
+            ("find . -name git -type d", self.feature, "allow"),
         ])
 
     def test_unparseable_git_command_asks(self):

@@ -27,13 +27,15 @@ KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "and
 WRAPPERS = {"env", "command", "builtin", "sudo", "time", "nice", "nohup", "exec", "timeout", "stdbuf"}
 WRAPPER_OPTIONS_WITH_VALUE = {"-u", "-g", "-n", "-s", "-k", "-C", "-D"}
 SHELLS = {"bash", "sh", "zsh", "fish", "dash"}
-OPAQUE = {"xargs", "parallel", "watch", "find"}
+RUNNERS = {"xargs", "parallel", "watch"}
+RUNNER_OPTIONS_WITH_VALUE = {"-I", "-n", "-P", "-d", "-L", "-s", "-E", "-a"}
+FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SHORT_CLUSTER = re.compile(r"^-[a-zA-Z]+$")
 COMMIT_SHORT_WITH_VALUE = "mFcCt"
 COMMIT_LONG_WITH_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message", "--template", "--author", "--date", "--trailer", "--fixup", "--squash", "--cleanup"}
 GIT_LOCATION_VARIABLES = ("GIT_DIR=", "GIT_WORK_TREE=")
-INERT = "\x00"
+INERT = {"$": "\x01", "`": "\x02"}
 SCRATCH = "/tmp/"
 
 PROSE_EXTENSIONS = {".md", ".txt", ".rst"}
@@ -116,11 +118,11 @@ def prepare(command):
     while i < len(command):
         char = command[i]
         if quote == "'":
-            out.append(INERT if char in "$`" else char)
+            out.append(INERT.get(char, char))
             quote = None if char == "'" else quote
         elif char == "\\" and i + 1 < len(command):
             following = command[i + 1]
-            out.append(char + (INERT if following in "$`" else following))
+            out.append(char + INERT.get(following, following))
             i += 2
             continue
         elif quote == '"':
@@ -137,6 +139,13 @@ def prepare(command):
             out.append(char)
         i += 1
     return re.sub(r"`([^`]*)`", r"$( \1 )", "".join(out))
+
+
+def reveal(script):
+    """Undoes prepare's hiding for a quoted script a shell runs (`bash -c '...'`, `eval`), where expansion happens."""
+    for char, hidden in INERT.items():
+        script = script.replace(hidden, char)
+    return script
 
 
 def substitutions(word):
@@ -215,9 +224,9 @@ def run_simple(argv, current, pushed):
     if name in SHELLS:
         script = next((argv[j + 1] for j, a in enumerate(argv[:-1]) if re.match(r"^-[a-z]*c[a-z]*$", a)), None)
         if script is not None:
-            return current, list(invocations(prepare(script), current))
+            return current, list(invocations(prepare(reveal(script)), current))
     if name == "eval":
-        return current, list(invocations(prepare(" ".join(argv[1:])), current))
+        return current, list(invocations(prepare(reveal(" ".join(argv[1:]))), current))
     if argv[0].startswith(GIT_LOCATION_VARIABLES):
         return current, [(None, strip_prefixes([a for a in argv if not ASSIGNMENT.match(a)]))]
     return current, [(current, argv)]
@@ -241,7 +250,7 @@ def parse_git(directory, argv):
         takes_next = name in GIT_OPTIONS_WITH_VALUE and not has_inline
         value = inline if has_inline else (argv[i + 1] if takes_next and i + 1 < len(argv) else "")
         if name == "-C":
-            repo = os.path.join(repo, os.path.expanduser(value)) if repo else None
+            repo = os.path.join(repo, os.path.expanduser(value)) if repo and "$" not in value else None
         elif name in ("--git-dir", "--work-tree"):
             repo = None
         i += 2 if takes_next else 1
@@ -261,19 +270,34 @@ def options(args, short_with_value="", long_with_value=()):
             longs.add(name)
             skip = name in long_with_value and "=" not in arg
         elif SHORT_CLUSTER.match(arg):
-            letters |= set(arg[1:])
-            skip = arg[-1] in short_with_value
+            for position, letter in enumerate(arg[1:], start=2):
+                letters.add(letter)
+                if letter in short_with_value:
+                    skip = position == len(arg)  # `-mnote` carries its value; `-m` takes the next word.
+                    break
     return letters, longs
 
 
+def runs_git_or_shell(name, args):
+    """True when xargs, parallel, watch or find runs git or a shell, which the guard cannot follow."""
+    if name == "find":
+        commands = [args[i + 1] for i, a in enumerate(args[:-1]) if a in FIND_ACTIONS]
+    elif name in RUNNERS:
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if args[i] in RUNNER_OPTIONS_WITH_VALUE else 1
+        commands = args[i:i + 1]
+    else:
+        return False
+    return any(os.path.basename(c) in SHELLS | {"git"} for c in commands)
+
+
 def check_call(directory, argv):
-    """Returns the (decision, reason) pairs one simple command earns; nothing for one that runs under SCRATCH."""
-    if in_scratch(directory) and not (argv and os.path.basename(argv[0]) == "git"):
-        return []
+    """Returns the (decision, reason) pairs one simple command earns; nothing for git in a repo under SCRATCH."""
     if argv and "$" in argv[0]:
         return [("ask", f"The command name `{argv[0]}` is a variable, so the guard cannot tell what runs: approve only if it is safe.")]
     name = os.path.basename(argv[0]) if argv else ""
-    if name in OPAQUE and any(os.path.basename(a) in SHELLS | {"git"} for a in argv[1:]):
+    if runs_git_or_shell(name, argv[1:]):
         return [("ask", f"`{name}` runs git or a shell the guard cannot follow: approve only if it is safe.")]
     if name != "git":
         return []
