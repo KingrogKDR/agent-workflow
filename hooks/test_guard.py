@@ -25,7 +25,12 @@ def make_repo(path, branch="main"):
 class GuardTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
+        cache = os.path.expanduser("~/.cache")  # Outside /tmp, which the guard leaves unchecked.
+        os.makedirs(cache, exist_ok=True)
+        cls.tmp = tempfile.TemporaryDirectory(dir=cache)
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.throwaway = os.path.join(cls.scratch.name, "repo")
+        make_repo(cls.throwaway)
         root = cls.tmp.name
         cls.main = os.path.join(root, "main")
         cls.exempt = os.path.join(root, "exempt")
@@ -40,6 +45,7 @@ class GuardTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
+        cls.scratch.cleanup()
 
     def assertDecisions(self, cases):
         for command, cwd, want in cases:
@@ -142,6 +148,34 @@ class GuardTest(unittest.TestCase):
             (f"echo {skip}", self.feature, "allow"),
             ("g=git; $g commit -m x", self.exempt, "ask"),
             ("echo $HOME", self.exempt, "allow"),
+        ])
+
+    def test_anything_under_tmp_is_left_alone(self):
+        hard = "--" + "hard"
+        self.assertDecisions([
+            ("git commit -m x", self.throwaway, "allow"),
+            (f"git reset {hard}", self.throwaway, "allow"),
+            ("git push --force origin main", self.throwaway, "allow"),
+            (f"git -C {self.throwaway} reset {hard}", self.main, "allow"),
+            (f"git -C {self.feature} reset {hard}", self.throwaway, "deny"),
+            (f"cd {self.main} && git commit -m x", self.throwaway, "ask"),
+        ])
+
+    def test_reported_review_shapes(self):
+        hard, skip = "--" + "hard", "--no-" + "verify"
+        self.assertDecisions([
+            (f"# tidy up\ngit reset {hard}", self.feature, "deny"),
+            (f"git status # note\ngit reset {hard}", self.feature, "deny"),
+            ("# save\ngit add -A\ngit commit -m x", self.main, "ask"),
+            (f"git commit -m 'docs: explain `git reset {hard}`'", self.exempt, "allow"),
+            (f"git commit -m 'use $(git reset {hard})'", self.exempt, "allow"),
+            (f"git commit -m '{skip}'", self.exempt, "allow"),
+            (f"cd {self.main} && echo \"$(git commit -m x)\"", self.exempt, "ask"),
+            (f"echo x | xargs -I{{}} sh -c 'git reset {hard}'", self.feature, "ask"),
+            ("git push -f origin 'refs/heads/*:refs/heads/*'", self.feature, "deny"),
+            ("git log --format=%H -n 5", self.main, "allow"),
+            ("git checkout -b feat2", self.feature, "allow"),
+            ("git push -u origin feat", self.feature, "allow"),
         ])
 
     def test_unparseable_git_command_asks(self):

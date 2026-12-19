@@ -7,6 +7,7 @@ A commit on a repo's default branch asks too, unless the repo sets `git config g
 
 Commands are checked against an agent's mistakes, not deliberate evasion: the guard follows the shell
 shapes an agent writes (cd chains, subshells, heredocs, wrappers, `bash -c`) and asks when it can't.
+Nothing under /tmp is guarded: a reboot clears it.
 """
 import fnmatch
 import json
@@ -29,6 +30,11 @@ SHELLS = {"bash", "sh", "zsh", "fish", "dash"}
 OPAQUE = {"xargs", "parallel", "watch", "find"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SHORT_CLUSTER = re.compile(r"^-[a-zA-Z]+$")
+COMMIT_SHORT_WITH_VALUE = "mFcCt"
+COMMIT_LONG_WITH_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message", "--template", "--author", "--date", "--trailer", "--fixup", "--squash", "--cleanup"}
+GIT_LOCATION_VARIABLES = ("GIT_DIR=", "GIT_WORK_TREE=")
+INERT = "\x00"
+SCRATCH = "/tmp/"
 
 PROSE_EXTENSIONS = {".md", ".txt", ".rst"}
 UNLINKED_TODO = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b(?!\(#\d+\)|\(https?://)")
@@ -87,11 +93,8 @@ def default_branches(repo):
 
 
 def check_command(command, cwd):
-    """Denies destructive git calls and asks before risky ones, each judged in the repo it runs in."""
-    command = normalize(command)
     try:
-        scripts = [command, *substitutions(command)]
-        decisions = [d for script in scripts for directory, argv in invocations(script, cwd) for d in check_call(directory, argv)]
+        decisions = [d for directory, argv in invocations(prepare(command), cwd) for d in check_call(directory, argv)]
     except ValueError:
         if re.search(r"\bgit\b", command):
             decide("ask", "The guard could not parse this command, so it cannot check its git calls: approve only if it is safe.")
@@ -102,33 +105,61 @@ def check_command(command, cwd):
             decide(wanted, reasons[0])
 
 
-def normalize(command):
-    """Drops heredoc bodies and line continuations, and turns backticks into `$( )`, so the lexer sees only commands."""
-    command = HEREDOC.sub(lambda m: m.group(3), command)
-    command = command.replace("\\\n", " ")
-    return re.sub(r"`([^`]*)`", r"$( \1 )", command)
+def prepare(command):
+    """Readies a command for the lexer, which knows quoting but not what the shell expands inside it.
+
+    Drops heredoc bodies, line continuations and comments; hides `$` and backticks where the shell expands
+    nothing (single quotes, after a backslash); and rewrites backticks as `$( )`.
+    """
+    command = HEREDOC.sub(lambda m: m.group(3), command).replace("\\\n", " ")
+    out, quote, i = [], None, 0
+    while i < len(command):
+        char = command[i]
+        if quote == "'":
+            out.append(INERT if char in "$`" else char)
+            quote = None if char == "'" else quote
+        elif char == "\\" and i + 1 < len(command):
+            following = command[i + 1]
+            out.append(char + (INERT if following in "$`" else following))
+            i += 2
+            continue
+        elif quote == '"':
+            out.append(char)
+            quote = None if char == '"' else quote
+        elif char in "'\"":
+            quote = char
+            out.append(char)
+        elif char == "#" and (not out or out[-1][-1:] in " \t\n;&|("):
+            while i < len(command) and command[i] != "\n":
+                i += 1
+            continue
+        else:
+            out.append(char)
+        i += 1
+    return re.sub(r"`([^`]*)`", r"$( \1 )", "".join(out))
 
 
-def substitutions(command):
-    """The script inside every `$( )`, quoted or not, since the lexer keeps a quoted one as a single word."""
+def substitutions(word):
+    """The script inside each `$( )` of a word: a double-quoted substitution reaches the lexer as one word."""
     scripts = []
-    for start in (m.end() for m in re.finditer(r"\$\(", command)):
+    for start in (m.end() for m in re.finditer(r"\$\(", word)):
         depth, end = 1, start
-        while end < len(command) and depth:
-            depth += {"(": 1, ")": -1}.get(command[end], 0)
+        while end < len(word) and depth:
+            depth += {"(": 1, ")": -1}.get(word[end], 0)
             end += 1
-        scripts.append(command[start:end - 1])
+        scripts.append(word[start:end - 1])
     return scripts
 
 
 def invocations(command, cwd):
-    """Yields (directory, argv) for each simple command, following cd, pushd, popd, subshells and shell -c scripts.
+    """Yields (directory, argv) for each simple command, following cd, pushd, popd, subshells, substitutions and shell -c scripts.
 
     The directory becomes None once a cd target can't be resolved (a variable, `cd -`, a missing path),
     so checks fail closed instead of judging the wrong repo.
     """
     lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""
     tokens = list(lexer) + [";"]
     current, subshells, pushed, argv, i = cwd, [], [], [], 0
     while i < len(tokens):
@@ -138,6 +169,8 @@ def invocations(command, cwd):
             i += 1
             continue
         if not set(token) <= SHELL_PUNCTUATION:
+            for script in substitutions(token):
+                yield from invocations(script, current)
             argv.append(token)
             continue
         current, calls = run_simple(strip_prefixes(argv), current, pushed)
@@ -151,11 +184,11 @@ def invocations(command, cwd):
 
 
 def strip_prefixes(argv):
-    """Removes leading keywords, assignments and wrappers (`if`, `FOO=1`, `env`, `sudo -u x`), keeping a GIT_DIR override visible."""
+    """Drops leading keywords, assignments and wrappers (`if`, `FOO=1`, `env`, `sudo -u x`), but keeps a GIT_DIR override."""
     words, i = list(argv), 0
     while i < len(words):
         word = words[i]
-        if word in KEYWORDS or ASSIGNMENT.match(word) and not word.startswith(("GIT_DIR=", "GIT_WORK_TREE=")):
+        if word in KEYWORDS or ASSIGNMENT.match(word) and not word.startswith(GIT_LOCATION_VARIABLES):
             i += 1
         elif os.path.basename(word) in WRAPPERS:
             i += 1
@@ -169,7 +202,7 @@ def strip_prefixes(argv):
 
 
 def run_simple(argv, current, pushed):
-    """Applies one simple command to the walk: returns the new directory and the calls to check."""
+    """Returns the directory after one simple command, and the calls it makes."""
     if not argv:
         return current, []
     name = os.path.basename(argv[0])
@@ -182,12 +215,10 @@ def run_simple(argv, current, pushed):
     if name in SHELLS:
         script = next((argv[j + 1] for j, a in enumerate(argv[:-1]) if re.match(r"^-[a-z]*c[a-z]*$", a)), None)
         if script is not None:
-            return current, list(invocations(normalize(script), current))
+            return current, list(invocations(prepare(script), current))
     if name == "eval":
-        return current, list(invocations(normalize(" ".join(argv[1:])), current))
-    if name in OPAQUE and any(os.path.basename(a) == "git" for a in argv[1:]):
-        return current, [(None, ["git", "<run by " + name + ">"])]
-    if argv[0].startswith(("GIT_DIR=", "GIT_WORK_TREE=")):
+        return current, list(invocations(prepare(" ".join(argv[1:])), current))
+    if argv[0].startswith(GIT_LOCATION_VARIABLES):
         return current, [(None, strip_prefixes([a for a in argv if not ASSIGNMENT.match(a)]))]
     return current, [(current, argv)]
 
@@ -219,77 +250,82 @@ def parse_git(directory, argv):
     return repo, argv[i], argv[i + 1:]
 
 
-def short_flags(args, letters_with_value):
-    """The single-letter flags in args, skipping the value a flag like `-m` consumes."""
-    flags, skip = set(), False
+def options(args, short_with_value="", long_with_value=()):
+    """The (short letters, long names) among args, skipping each value an option like `-m` or `--message` consumes."""
+    letters, longs, skip = set(), set(), False
     for arg in args:
         if skip:
             skip = False
+        elif arg.startswith("--"):
+            name = arg.split("=", 1)[0]
+            longs.add(name)
+            skip = name in long_with_value and "=" not in arg
         elif SHORT_CLUSTER.match(arg):
-            flags |= set(arg[1:])
-            skip = arg[-1] in letters_with_value
-    return flags
+            letters |= set(arg[1:])
+            skip = arg[-1] in short_with_value
+    return letters, longs
 
 
 def check_call(directory, argv):
-    """Returns the (decision, reason) pairs one simple command earns."""
+    """Returns the (decision, reason) pairs one simple command earns; nothing for one that runs under SCRATCH."""
+    if in_scratch(directory) and not (argv and os.path.basename(argv[0]) == "git"):
+        return []
     if argv and "$" in argv[0]:
         return [("ask", f"The command name `{argv[0]}` is a variable, so the guard cannot tell what runs: approve only if it is safe.")]
-    if not argv or os.path.basename(argv[0]) != "git":
+    name = os.path.basename(argv[0]) if argv else ""
+    if name in OPAQUE and any(os.path.basename(a) in SHELLS | {"git"} for a in argv[1:]):
+        return [("ask", f"`{name}` runs git or a shell the guard cannot follow: approve only if it is safe.")]
+    if name != "git":
         return []
     repo, sub, args = parse_git(directory, argv)
-    if sub is None:
+    if sub is None or in_scratch(repo):
         return []
-    if sub.startswith("<run by"):
-        return [("ask", f"git {sub[1:-1]}, which the guard cannot follow: approve only if it is safe.")]
+    if sub == "commit":
+        letters, longs = options(args, COMMIT_SHORT_WITH_VALUE, COMMIT_LONG_WITH_VALUE)
+    else:
+        letters, longs = options(args)
     paths = {os.path.normpath(a) for a in args if not a.startswith("-")}
     whole_tree = bool(paths & {".", ".."}) or ":/" in args
     found = []
-    if SKIP_HOOKS in args or (sub == "commit" and "n" in short_flags(args, "mFcCt")):
+    if SKIP_HOOKS in longs or (sub == "commit" and "n" in letters):
         found.append(("deny", f"Blocked by guard: {SKIP_HOOKS} skips the repo's hooks. Ask the user to run it themselves if it is really needed."))
-    flags = short_flags(args, "")
+    staged_only = ("--staged" in longs or "S" in letters) and not ("--worktree" in longs or "W" in letters)
     discards = (
-        (sub == "reset" and "--hard" in args)
-        or (sub == "checkout" and (whole_tree or "f" in flags or "--force" in args))
-        or (sub == "restore" and whole_tree and touches_worktree(args, flags))
+        (sub == "reset" and "--hard" in longs)
+        or (sub == "checkout" and (whole_tree or "f" in letters or "--force" in longs))
+        or (sub == "restore" and whole_tree and not staged_only)
     )
     if discards:
         found.append(("deny", "Blocked by guard: this command discards uncommitted work. Ask the user to run it themselves if it is really needed."))
-    if sub == "clean" and ("f" in flags or "--force" in args) and not ("n" in flags or "--dry-run" in args):
+    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs):
         found.append(("deny", "Blocked by guard: this command deletes untracked files. Ask the user to run it themselves if it is really needed."))
     resolved = repo is not None and git(repo, "rev-parse", "--git-dir") != ""
-    if sub == "push" and is_force_push(args, flags):
-        found.append(check_force_push(repo, args) if resolved else
-                     ("ask", "Force-push from a directory the guard could not resolve: approve only if it does not target the default branch."))
+    forced = "f" in letters or "--mirror" in longs or any(a.startswith("+") for a in args) or any(
+        long.startswith("--force") and long != "--force-if-includes" for long in longs)
+    if sub == "push" and forced:
+        if not resolved:
+            found.append(("ask", "Force-push from a directory the guard could not resolve: approve only if it does not target the default branch."))
+        elif branch := forced_default_branch(repo, args, longs):
+            found.append(("deny", f"Blocked by guard: force-push to the default branch `{branch}`."))
     if sub == "commit":
         if not resolved:
             found.append(("ask", "Commit in a directory the guard could not resolve: approve, or rerun it from the repo."))
         elif git(repo, "config", "--get", COMMIT_POLICY) != "allow" and git(repo, "branch", "--show-current") in default_branches(repo):
             found.append(("ask", f"Commit on the default branch: approve, or have the agent branch first (or set `git config {COMMIT_POLICY} allow` in a repo without PRs)."))
-    return [f for f in found if f]
+    return found
 
 
-def touches_worktree(args, flags):
-    staged_only = ("--staged" in args or "S" in flags) and not ("--worktree" in args or "W" in flags)
-    return not staged_only
-
-
-def is_force_push(args, flags):
-    forced = any(a.startswith(("--force", "--mirror")) and a != "--force-if-includes" for a in args)
-    return forced or "f" in flags or any(a.startswith("+") for a in args)
-
-
-def check_force_push(repo, args):
+def forced_default_branch(repo, args, longs):
+    """The default branch a force-push writes, judged by its refspecs (globs included), else by the current branch."""
     defaults = default_branches(repo)
-    if "--all" in args or "--mirror" in args:
-        return ("deny", "Blocked by guard: force-push of every branch, the default included.")
-    refspecs = [a for a in args if not a.startswith("-")][1:]
+    if "--all" in longs or "--mirror" in longs:
+        return sorted(defaults)[0]
     current = git(repo, "branch", "--show-current")
+    refspecs = [a for a in args if not a.startswith("-")][1:]
     targets = [r.lstrip("+").split(":")[-1].removeprefix("refs/heads/") for r in refspecs] or [current]
     targets = [current if t == "HEAD" else t for t in targets]
-    if set(targets) & defaults:
-        return ("deny", f"Blocked by guard: force-push to the default branch `{sorted(set(targets) & defaults)[0]}`.")
-    return None
+    hits = sorted(d for d in defaults for t in targets if fnmatch.fnmatchcase(d, t))
+    return hits[0] if hits else None
 
 
 def added_text(tool_name, tool_input):
@@ -329,6 +365,11 @@ def check_edit(tool_name, tool_input):
         decide("ask", "Possible shortcut (CLAUDE.md, Root cause): " + "; ".join(findings) + ". Approve only if the full fix costs more than the problem.")
 
 
+def in_scratch(path):
+    """True for a path under SCRATCH, which a reboot clears, so nothing there is worth guarding."""
+    return path is not None and (os.path.realpath(path) + "/").startswith(SCRATCH)
+
+
 def check_scope(path):
     if outside_scope(path):
         warn(f"{path} is outside the approved plan's scope (.scratch/scope). If the plan was wrong, stop and re-plan with the user; if the file belongs, add it to the scope and say so.")
@@ -339,7 +380,7 @@ def main():
     tool_input = payload["tool_input"]
     if payload["tool_name"] == "Bash":
         check_command(tool_input["command"], payload["cwd"])
-    else:
+    elif not in_scratch(tool_input["file_path"]):
         check_edit(payload["tool_name"], tool_input)
         check_scope(tool_input["file_path"])
 

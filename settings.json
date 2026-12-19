@@ -89,6 +89,9 @@
       "Bash(deck show *)",
       "Bash(go version)",
       "Bash(glab auth status)"
+    ],
+    "additionalDirectories": [
+      "/tmp"
     ]
   }
 }
