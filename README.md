@@ -4,6 +4,8 @@ My agent skills, coding standard and global agent instructions for Claude Code.
 
 ```text
 CLAUDE.md          # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
+settings.json      # Claude Code settings: the hooks and permission rules that enforce CLAUDE.md
+hooks/             # hook scripts settings.json runs
 skills/
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── implement/     # implement a ticket or spec
@@ -22,9 +24,11 @@ Clone the repo and point `~/.claude` at it, so edits made by you or an agent are
 git clone git@github.com:KingrogKDR/agent-workflow.git ~/Documents/agent-workflow
 ln -s ~/Documents/agent-workflow/skills ~/.claude/skills
 ln -s ~/Documents/agent-workflow/CLAUDE.md ~/.claude/CLAUDE.md
+ln -s ~/Documents/agent-workflow/settings.json ~/.claude/settings.json
+ln -s ~/Documents/agent-workflow/hooks ~/.claude/hooks
 ```
 
-`skills/synced/` is managed by claude.ai skill sync and is not tracked.
+`skills/synced/` is managed by claude.ai skill sync and is not tracked. `hooks/herdr-agent-state.sh` is managed by herdr: a herdr update overwrites it, and the change shows up here as a diff.
 
 ## Credits
 

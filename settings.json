@@ -1,0 +1,27 @@
+{
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/home/kingrog/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash /home/kingrog/.claude/statusline-command.sh"
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@synced": false
+  },
+  "theme": "custom:orca",
+  "autoCompactEnabled": false,
+  "idleCompaction": false
+}
