@@ -78,5 +78,6 @@
     ],
     "defaultMode": "acceptEdits"
   },
+  "autoCompactEnabled": false,
   "autoCompactWindow": 200000
 }
