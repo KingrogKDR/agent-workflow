@@ -69,7 +69,7 @@ A guard crash asks rather than letting the command through. Edits under `/tmp`, 
 
 ## Checks
 
-`hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most 3 times, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
+`hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most once, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
 
 ## Install
 

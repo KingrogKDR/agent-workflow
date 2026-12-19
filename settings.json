@@ -69,8 +69,6 @@
     "mattpocock-skills@synced": false
   },
   "theme": "custom:orca",
-  "autoCompactEnabled": false,
-  "idleCompaction": false,
   "permissions": {
     "allow": [
       "Bash"

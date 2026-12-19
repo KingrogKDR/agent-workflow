@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 STATE_DIR = "/tmp/claude-checks"
-MAX_STOP_BLOCKS = 3  # Lets a turn end on checks the agent can't fix, so the user sees them instead of a loop.
+MAX_STOP_BLOCKS = 1  # One retry: each block reruns the main model over the whole context, so the user sees what's left.
 OUTPUT_TAIL_LINES = 80
 PROJECT_MARKERS = ["go.mod", "package.json", "pyproject.toml", "Cargo.toml"]
 JS_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
@@ -43,7 +43,8 @@ Report a gap only when it is clear from the above:
 - part of the request left undone, or reported as done without being done;
 - "done" claimed with no check run that proves it (test, command, reproduction);
 - a shortcut (unlinked TODO, skipped test, suppression, special case) the user did not approve.
-A question back to the user, or a plan awaiting approval, is not a gap. Ignore style.
+Not gaps: a question back to the user, a plan awaiting approval, findings left for the user after one review and
+one re-review, and a preference the user stated for the future (it asks for no action now). Ignore style.
 
 Reply with JSON only: {{"gaps": []}} when finished, else {{"gaps": ["<one gap per item>"]}}."""
 
@@ -275,7 +276,7 @@ def check_stop(payload):
     state.update(fingerprint=tree_fingerprint(repo), blocks=0)
     save_state(payload["session_id"], state)
     if problems:
-        print(json.dumps({"systemMessage": f"Stop checks still fail after {MAX_STOP_BLOCKS} attempts; the agent stopped with them open."}))
+        print(json.dumps({"systemMessage": "Stop checks still fail after the agent's retry; it stopped with them open."}))
 
 
 MODES = {"snapshot": snapshot, "file": check_file, "stop": check_stop}
