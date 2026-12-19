@@ -72,7 +72,7 @@ NON_FILE_OPTIONS = {
     "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
 }
 CURL_PROXY_OPTIONS = {"--proxy", "--proxy1.0", "--preproxy", "--socks4", "--socks4a", "--socks5", "--socks5-hostname"}
-WGET_SHORT_WITH_VALUE = set("oaiBtOTwPUlARDIXQ")
+WGET_SHORT_WITH_VALUE = set("oaiBtOTwPUlARDIXQGn")  # -n takes the rest of its cluster (-nH, -nc).
 TRANSFER_OPTIONS_WITH_VALUE = {
     "curl": {"-o", "--output", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-H", "--header", "-e",
              "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert", "-E", "--key",
