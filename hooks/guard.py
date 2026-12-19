@@ -47,8 +47,8 @@ SCRATCH = "/tmp/"
 
 SECRET_FILE = re.compile(
     r"(^|/)(\.env(\.(?![\w.-]*\b(example|sample|template|dist)\b)[\w.-]+)?|\.netrc|\.git-credentials|\.pgpass|\.npmrc"
-    r"|\.pypirc|\.vault-token|\.secrets|credentials(\.\w+)?|secrets?\.(ya?ml|json|toml|env)|service[-_]account[\w.-]*\.json"
-    r"|tokens?\.(txt|json)|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]+\.(pem|p12|pfx|key|kdbx))$|^/proc/[^/]+/environ$")
+    r"|\.pypirc|\.vault-token|\.secrets|credentials(\.(json|ya?ml|toml|ini|csv|txt|xml|conf))?"
+    r"|secrets?\.(ya?ml|json|toml|env)|service[-_]account[\w.-]*\.json|[\w.-]*\.token|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]+\.(pem|p12|pfx|key|kdbx))$|^/proc/[^/]+/environ$")
 SECRET_DIRS = [os.path.expanduser(d) for d in (
     "~/.ssh", "~/.gnupg", "~/.aws", "~/.azure", "~/.kube", "~/.docker", "~/.password-store", "~/.local/share/keyrings",
     "~/.config/gh", "~/.config/glab-cli", "~/.config/gcloud", "~/.config/rclone", "~/.config/Bitwarden", "~/.mozilla",
@@ -60,8 +60,15 @@ FORGE_SENSITIVE_VERBS = {
     "rerun", "cancel", "enable", "disable", "add", "token", "login", "logout", "setup-git", "update-branch", "pin", "unpin",
     "rebase", "subscribe", "unsubscribe", "retry", "trigger", "play", "refresh"}
 FORGE_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname", "-X", "--method"}
-STRING_COMMANDS = {"echo", "printf", "find"}  # Their words are text or patterns, not files they open.
+STRING_COMMANDS = {"echo", "printf"}  # Their words are text, not files they open.
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
+RECURSIVE_SEARCH = {"rg", "ag"}  # Recursive without a flag.
+# Options whose value is a pattern, glob or number rather than a file to open.
+NON_FILE_OPTIONS = {"-A", "-B", "-C", "-m", "-g", "-t", "-T", "-M", "-j", "--glob", "--iglob", "--include", "--exclude",
+                    "--exclude-dir", "--type", "--type-not", "--max-count", "--context", "--after-context",
+                    "--before-context", "--max-columns", "--threads", "-name", "-iname", "-path", "-ipath", "-regex",
+                    "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"}
+HOSTNAME = re.compile(r"^[\w-]+(\.[\w-]+)+(:\d+)?(/|$)")
 LOCAL_URL = re.compile(r"^(https?://)?(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?(/|$)")
 PUBLISHING = {("npm", "publish"), ("npm", "login"), ("npm", "adduser"), ("npm", "token"), ("pnpm", "publish"),
               ("yarn", "publish"), ("bun", "publish"), ("cargo", "publish"), ("cargo", "login"), ("docker", "push"),
@@ -336,18 +343,41 @@ def check_call(directory, argv, redirects):
         return [ask(f"The command name `{argv[0]}` is a variable, so the guard cannot tell what runs: approve only if it is safe.")]
     name, args = os.path.basename(argv[0]), argv[1:]
     found = []
-    files = [] if name in STRING_COMMANDS else args
-    if name in PATTERN_FIRST and not {"-e", "-f", "--regexp", "--file"} & set(args):
-        pattern = next((i for i, a in enumerate(args) if not a.startswith("-")), None)
-        files = [a for i, a in enumerate(args) if i != pattern]
-    touched = [w.split("=", 1)[-1] for w in files + redirects]
-    secrets = [w for w in touched if (path := resolve(directory, w)) and is_secret(path)]
+    files = file_words(name, args)
+    secrets = [w for w in files + redirects if (path := resolve(directory, w)) and is_secret(path)]
     if secrets:
         found.append(ask(f"This command touches a secret (`{secrets[0]}`): approve only if exposing it is intended."))
+    letters, longs = options(args)
+    if name in PATTERN_FIRST and (name in RECURSIVE_SEARCH or {"r", "R"} & letters or "--recursive" in longs):
+        roots = [p for w in files if not w.startswith("-") and (p := resolve(directory, w))] or [directory]
+        if any(holds_secrets(root) for root in roots):
+            found.append(ask(f"`{name}` searches a folder that holds secrets: approve only if exposing them is intended."))
     if runs_git_or_shell(name, args):
         found.append(ask(f"`{name}` runs git or a shell the guard cannot follow: approve only if it is safe."))
     check = COMMAND_CHECKS.get(name)
     return found + (check(directory, name, args) if check else [])
+
+
+def file_words(name, args):
+    """The words a command may open as files: not text, patterns, globs or counts."""
+    if name in STRING_COMMANDS:
+        return []
+    words, skip = [], False
+    for arg in args:
+        option = arg.split("=", 1)[0]
+        if skip or option in NON_FILE_OPTIONS:
+            skip = not skip and "=" not in arg and option in NON_FILE_OPTIONS
+            continue
+        words.append(arg.split("=", 1)[-1])
+    if name in PATTERN_FIRST and not {"-e", "-f", "--regexp", "--file"} & set(args):
+        pattern = next((i for i, w in enumerate(words) if not w.startswith("-")), None)
+        words = [w for i, w in enumerate(words) if i != pattern]
+    return words
+
+
+def holds_secrets(path):
+    full = os.path.realpath(os.path.expanduser(path)) if path else ""
+    return bool(full) and any(d.startswith(full.rstrip("/") + "/") for d in SECRET_DIRS)
 
 
 def runs_git_or_shell(name, args):
@@ -464,7 +494,7 @@ def check_permissions(directory, name, args):
 
 
 def to_local_host(args):
-    hosts = [a for a in args if "://" in a or LOCAL_URL.match(a)]
+    hosts = [a for a in args if "://" in a or LOCAL_URL.match(a) or HOSTNAME.match(a)]
     return bool(hosts) and all(LOCAL_URL.match(h) for h in hosts)
 
 
@@ -556,7 +586,7 @@ def check_systemctl(directory, name, args):
 def check_environment_listing(directory, name, args):
     lists = (
         (name in ("export", "set") and (not args or args == ["-p"]))
-        or (name in ("declare", "typeset") and {"-x", "-p"} & set(args) and not any("=" in a for a in args))
+        or (name in ("declare", "typeset") and {"x", "p"} & options(args)[0] and not operands(args))
         or (name == "compgen" and "-e" in args)
     )
     return check_printenv(directory, name, args) if lists else []
@@ -633,10 +663,10 @@ def outside_scope(path):
 def check_file_tool(tool_name, tool_input):
     path = tool_input.get("file_path") or tool_input.get("path") or "."
     full = os.path.realpath(os.path.expanduser(path))
-    holds_secrets = tool_name == "Grep" and any(d.startswith(full + "/") for d in SECRET_DIRS)
+    searches_secrets = tool_name == "Grep" and holds_secrets(full)
     glob = tool_input.get("glob", "")
     secret_glob = tool_name == "Grep" and glob and any(SECRET_FILE.search(glob.replace("*", fill)) for fill in ("", "x"))
-    if is_secret(full) or holds_secrets or secret_glob:
+    if is_secret(full) or searches_secrets or secret_glob:
         decide("ask", f"{tool_name} on a secret ({path}): approve only if reading or changing it is intended.")
     if tool_name in ("Read", "Grep") or in_scratch(path):
         return

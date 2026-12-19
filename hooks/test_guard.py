@@ -107,6 +107,19 @@ class GuardTest(unittest.TestCase):
             ("gem install rails", self.feature, "ask"),
             ("chmod -x ~/bin/x", self.feature, "ask"),
             ("curl -d x https://example.com", self.feature, "ask"),
+            ("curl -d x example.com localhost", self.feature, "ask"),
+            ("find ~/.ssh -type f -exec cat {} \\;", self.feature, "ask"),
+            ("find . -exec cat .env \\;", self.feature, "ask"),
+            ("rg password ~", self.feature, "ask"),
+            ("grep -rn x ~/.config", self.feature, "ask"),
+            ("declare -xp", self.feature, "ask"),
+            ("declare -p FOO", self.feature, "allow"),
+            ("cat credentials.go src/credentials.py design/tokens.json", self.feature, "allow"),
+            ("grep -r foo --include=*.key --exclude=.env .", self.feature, "allow"),
+            ("grep -A 3 id_rsa notes.txt", self.feature, "allow"),
+            ("rg -g '*.pem' cert src", self.feature, "allow"),
+            ("grep -rn token src", self.feature, "allow"),
+            ("set -euo pipefail && declare -a arr && export PATH=/x:$PATH", self.feature, "allow"),
         ])
 
     def test_secrets_ask(self):
