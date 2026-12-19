@@ -61,11 +61,11 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 
 `settings.json` runs in acceptEdits mode and allows every shell command, so the agent works without prompts. `hooks/guard.py` is the safety net for what is personal, private or security-relevant:
 
-- **Asks** before touching secrets (`.env*`, `~/.ssh`, `~/.gnupg`, cloud and forge credentials, password stores, browser profiles, printing the environment), sending data off the machine (`git push`, `curl`/`wget` uploads, `ssh`/`scp`/remote `rsync`, `gh`/`glab` writes) and changing the system (package installs and removals, system services, permissions outside a repo or `/tmp`).
+- **Asks** before touching secrets (`.env*`, `~/.ssh`, `~/.gnupg`, cloud and forge credentials, password stores, browser profiles, printing the environment), sending data off the machine (`git push`, `curl`/`wget` uploads, `ssh`/`scp`/remote `rsync`, `gh`/`glab` writes, publishing to npm, cargo or docker registries; local dev servers are fine) and changing the system (package installs and removals, system services, permissions outside a repo or `/tmp`).
 - **Denies** root commands (`sudo` and friends: the agent gives you the command to run) and data loss: destructive git commands, force-pushing the default branch, `rm -r` outside a repo or `/tmp`, and skipping the repo's hooks.
 - **Notes** possible shortcuts (an unlinked TODO, a lint or type suppression, a skipped test, fewer assertions) and edits outside an approved plan's scope to the agent, without prompting you.
 
-Edits under `/tmp`, which a reboot clears, skip the data-loss rules and the notes; `/tmp` is also a working directory, so edits there need no approval. `python3 hooks/test_guard.py` tests the guard.
+A guard crash asks rather than letting the command through. Edits under `/tmp`, which a reboot clears, skip the data-loss rules and the notes; `/tmp` is also a working directory, so edits there need no approval. `python3 hooks/test_guard.py` tests the guard.
 
 ## Checks
 
@@ -82,7 +82,6 @@ ln -s ~/Documents/agent-workflow/CLAUDE.md ~/.claude/CLAUDE.md
 ln -s ~/Documents/agent-workflow/settings.json ~/.claude/settings.json
 ln -s ~/Documents/agent-workflow/hooks ~/.claude/hooks
 ```
-
 
 `skills/synced/` is managed by claude.ai skill sync and is not tracked. `hooks/herdr-agent-state.sh` is managed by herdr: a herdr update overwrites it, and the change shows up here as a diff.
 

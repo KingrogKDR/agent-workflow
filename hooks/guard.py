@@ -46,19 +46,29 @@ INERT = {"$": "\x01", "`": "\x02"}
 SCRATCH = "/tmp/"
 
 SECRET_FILE = re.compile(
-    r"(^|/)(\.env(\.(?!example$|sample$|template$|dist$)[\w.-]+)?|\.netrc|\.git-credentials|\.pgpass|\.npmrc|\.pypirc"
-    r"|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]+\.(pem|p12|pfx|key|kdbx))$")
+    r"(^|/)(\.env(\.(?![\w.-]*\b(example|sample|template|dist)\b)[\w.-]+)?|\.netrc|\.git-credentials|\.pgpass|\.npmrc"
+    r"|\.pypirc|\.vault-token|\.secrets|credentials(\.\w+)?|secrets?\.(ya?ml|json|toml|env)|service[-_]account[\w.-]*\.json"
+    r"|tokens?\.(txt|json)|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]+\.(pem|p12|pfx|key|kdbx))$|^/proc/[^/]+/environ$")
 SECRET_DIRS = [os.path.expanduser(d) for d in (
     "~/.ssh", "~/.gnupg", "~/.aws", "~/.azure", "~/.kube", "~/.docker", "~/.password-store", "~/.local/share/keyrings",
-    "~/.config/gh", "~/.config/glab-cli", "~/.config/gcloud", "~/.config/Bitwarden", "~/.mozilla",
+    "~/.config/gh", "~/.config/glab-cli", "~/.config/gcloud", "~/.config/rclone", "~/.config/Bitwarden", "~/.mozilla",
     "~/.config/google-chrome", "~/.config/chromium", "~/.config/BraveSoftware")]
 REMOTE_TOOLS = {"ssh", "scp", "sftp", "nc", "ncat", "netcat", "socat", "telnet", "ftp", "rclone"}
 FORGE_SENSITIVE_VERBS = {
     "create", "edit", "update", "comment", "note", "close", "reopen", "merge", "review", "approve", "revoke", "ready",
     "lock", "unlock", "delete", "transfer", "upload", "fork", "rename", "archive", "unarchive", "sync", "set", "run",
-    "rerun", "cancel", "enable", "disable", "add", "token", "login", "logout", "setup-git"}
+    "rerun", "cancel", "enable", "disable", "add", "token", "login", "logout", "setup-git", "update-branch", "pin", "unpin",
+    "rebase", "subscribe", "unsubscribe", "retry", "trigger", "play", "refresh"}
+FORGE_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname", "-X", "--method"}
+STRING_COMMANDS = {"echo", "printf", "find"}  # Their words are text or patterns, not files they open.
+PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
+LOCAL_URL = re.compile(r"^(https?://)?(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?(/|$)")
+PUBLISHING = {("npm", "publish"), ("npm", "login"), ("npm", "adduser"), ("npm", "token"), ("pnpm", "publish"),
+              ("yarn", "publish"), ("bun", "publish"), ("cargo", "publish"), ("cargo", "login"), ("docker", "push"),
+              ("docker", "login"), ("podman", "push"), ("twine", "upload"), ("gem", "push"), ("uv", "publish")}
 PACKAGE_QUERY_LETTERS = {"s", "i", "l", "g", "p", "q"}
 GLOBAL_INSTALL_VERBS = {"install", "i", "add", "uninstall", "un", "remove", "rm", "update", "up", "upgrade", "link"}
+SYSTEM_PACKAGE_VERBS = GLOBAL_INSTALL_VERBS | {"purge", "dist-upgrade", "full-upgrade", "autoremove", "del", "reinstall", "erase"}
 SYSTEMCTL_READ_VERBS = {"status", "show", "cat", "help", "is-active", "is-enabled", "is-failed", "is-system-running",
                         "list-units", "list-unit-files", "list-timers", "list-sockets", "list-dependencies", "list-jobs"}
 
@@ -116,14 +126,15 @@ def is_secret(path):
 
 def resolve(directory, word):
     """The absolute path a command word names, or None when it depends on a variable or an unknown directory."""
-    word = os.path.expanduser(word)
+    home = os.path.expanduser("~")
+    word = os.path.expanduser(word.replace("${HOME}", home).replace("$HOME", home))
     if "$" in word or (directory is None and not os.path.isabs(word)):
         return None
     return os.path.normpath(os.path.join(directory or "/", word))
 
 
 def repo_top(path):
-    """The work tree holding path (which may not exist yet), or "" outside any repo."""
+    """Works for a path that doesn't exist yet."""
     existing = os.path.realpath(path)
     while not os.path.isdir(existing):
         existing = os.path.dirname(existing)
@@ -140,9 +151,10 @@ def default_branches(repo):
 
 def check_command(command, cwd):
     try:
-        decisions = [d for call in invocations(prepare(command), cwd) for d in check_call(*call)]
+        calls = list(invocations(prepare(command), cwd))
     except ValueError:
         decide("ask", "The guard could not parse this command, so it cannot check it: approve only if it is safe.")
+    decisions = [d for call in calls for d in check_call(*call)]
     for wanted in ("deny", "ask"):
         reasons = [reason for decision, reason in decisions if decision == wanted]
         if reasons:
@@ -255,7 +267,6 @@ def strip_prefixes(argv):
 
 
 def run_simple(raw, redirects, current, pushed):
-    """Returns the directory after one simple command, and the calls it makes."""
     argv = strip_prefixes(raw)
     prefix = {os.path.basename(w) for w in raw[:len(raw) - len(argv)]}
     calls = [(current, [sorted(prefix & ELEVATORS)[0], *argv], [])] if prefix & ELEVATORS else []
@@ -309,7 +320,6 @@ def options(args, short_with_value="", long_with_value=()):
 
 
 def operands(args):
-    """The non-option words, counting everything after `--`."""
     words, after_dashes = [], False
     for arg in args:
         if after_dashes or not arg.startswith("-"):
@@ -320,14 +330,17 @@ def operands(args):
 
 
 def check_call(directory, argv, redirects):
-    """Returns the (decision, reason) pairs one simple command earns."""
     if not argv:
         return []
     if "$" in argv[0]:
         return [ask(f"The command name `{argv[0]}` is a variable, so the guard cannot tell what runs: approve only if it is safe.")]
     name, args = os.path.basename(argv[0]), argv[1:]
     found = []
-    touched = [w.split("=", 1)[-1] for w in args + redirects]
+    files = [] if name in STRING_COMMANDS else args
+    if name in PATTERN_FIRST and not {"-e", "-f", "--regexp", "--file"} & set(args):
+        pattern = next((i for i, a in enumerate(args) if not a.startswith("-")), None)
+        files = [a for i, a in enumerate(args) if i != pattern]
+    touched = [w.split("=", 1)[-1] for w in files + redirects]
     secrets = [w for w in touched if (path := resolve(directory, w)) and is_secret(path)]
     if secrets:
         found.append(ask(f"This command touches a secret (`{secrets[0]}`): approve only if exposing it is intended."))
@@ -366,7 +379,7 @@ def check_git(directory, name, args):
         return []
     letters, longs = options(args, COMMIT_SHORT_WITH_VALUE, COMMIT_LONG_WITH_VALUE) if sub == "commit" else options(args)
     found = []
-    if sub in ("push", "send-email"):
+    if sub in ("push", "send-email") or (sub == "lfs" and args[:1] == ["push"]):
         found.append(ask("This sends commits off the machine: approve if they should go to the remote."))
     if sub == "credential":
         found.append(ask("This reads or stores git credentials: approve only if it is intended."))
@@ -379,19 +392,20 @@ def check_git(directory, name, args):
         found.append(deny(f"force-push to the default branch `{branch}` rewrites shared history"))
     if in_scratch(repo):
         return found
+    return found + ([loss] if (loss := discarded_work(sub, args, letters, longs)) else [])
+
+
+def discarded_work(sub, args, letters, longs):
     paths = {os.path.normpath(a) for a in args if not a.startswith("-")}
     whole_tree = bool(paths & {".", ".."}) or ":/" in args
     staged_only = ("--staged" in longs or "S" in letters) and not ("--worktree" in longs or "W" in letters)
-    discards = (
-        (sub == "reset" and "--hard" in longs)
-        or (sub == "checkout" and (whole_tree or "f" in letters or "--force" in longs))
-        or (sub == "restore" and whole_tree and not staged_only)
-    )
-    if discards:
-        found.append(deny("this command discards uncommitted work"))
+    if ((sub == "reset" and "--hard" in longs)
+            or (sub == "checkout" and (whole_tree or "f" in letters or "--force" in longs))
+            or (sub == "restore" and whole_tree and not staged_only)):
+        return deny("this command discards uncommitted work")
     if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs):
-        found.append(deny("this command deletes untracked files"))
-    return found
+        return deny("this command deletes untracked files")
+    return None
 
 
 def parse_git(directory, argv):
@@ -440,7 +454,8 @@ def check_rm(directory, name, args):
 
 
 def check_permissions(directory, name, args):
-    targets = operands([a for a in args if not a.startswith("--reference")])[1:]
+    words = [a for a in args if not (a.startswith("--") or re.match(r"^-[RvcfhHLP]+$", a))]
+    targets = words[1:]  # The first word is the mode or owner, even one like `-x`.
     for target in targets:
         path = resolve(directory, target)
         if path is None or not (in_scratch(path) or repo_top(path)):
@@ -448,7 +463,14 @@ def check_permissions(directory, name, args):
     return []
 
 
+def to_local_host(args):
+    hosts = [a for a in args if "://" in a or LOCAL_URL.match(a)]
+    return bool(hosts) and all(LOCAL_URL.match(h) for h in hosts)
+
+
 def check_curl(directory, name, args):
+    if to_local_host(args):
+        return []
     for i, arg in enumerate(args):
         method = args[i + 1] if arg in ("-X", "--request") and i + 1 < len(args) else arg[2:] if arg.startswith("-X") else ""
         sends = (
@@ -463,6 +485,8 @@ def check_curl(directory, name, args):
 
 
 def check_wget(directory, name, args):
+    if to_local_host(args):
+        return []
     for arg in args:
         method = arg.split("=", 1)[1] if arg.startswith("--method=") else ""
         if arg.startswith(("--post-data", "--post-file", "--body-data", "--body-file")) or (method and method.upper() != "GET"):
@@ -477,7 +501,7 @@ def check_remote(directory, name, args):
 
 
 def check_forge(directory, name, args):
-    words = operands(args)
+    words = [a for i, a in enumerate(args) if not a.startswith("-") and not (i and args[i - 1] in FORGE_OPTIONS_WITH_VALUE)]
     if words[:1] == ["api"]:
         for i, arg in enumerate(args):
             method = args[i + 1] if arg in ("-X", "--method") and i + 1 < len(args) else arg.split("=", 1)[1] if arg.startswith("--method=") else ""
@@ -508,6 +532,8 @@ def check_system_packages(directory, name, args):
 
 def check_global_packages(directory, name, args):
     words, flags = operands(args), set(args)
+    if (name, words[0] if words else "") in PUBLISHING:
+        return [ask(f"`{name} {words[0]}` publishes or logs in to a registry: approve if it is intended.")]
     global_flag = flags & {"-g", "--global", "--location=global", "--user", "--break-system-packages", "--system"}
     installs = (
         (name in ("npm", "pnpm", "bun", "pip", "pip3") and words[:1] and words[0] in GLOBAL_INSTALL_VERBS and global_flag)
@@ -515,6 +541,7 @@ def check_global_packages(directory, name, args):
         or (name == "uv" and (words[:1] == ["tool"] or (words[:1] == ["pip"] and global_flag)))
         or (name in ("cargo", "go") and words[:1] in (["install"], ["uninstall"]))
         or (name in ("pipx", "brew", "flatpak", "snap") and words[:1] and words[0] in GLOBAL_INSTALL_VERBS | {"reinstall", "refresh", "tap", "inject"})
+        or (name in ("apt", "apt-get", "dnf", "yum", "zypper", "apk", "gem") and words[:1] and words[0] in SYSTEM_PACKAGE_VERBS)
     )
     return [ask(f"`{name}` installs or removes software outside the repo: approve if it is intended.")] if installs else []
 
@@ -524,6 +551,15 @@ def check_systemctl(directory, name, args):
     if name == "systemctl" and ("--user" in args or not words or words[0] in SYSTEMCTL_READ_VERBS):
         return []
     return [ask(f"`{name}` changes the running system: approve if it is intended.")]
+
+
+def check_environment_listing(directory, name, args):
+    lists = (
+        (name in ("export", "set") and (not args or args == ["-p"]))
+        or (name in ("declare", "typeset") and {"-x", "-p"} & set(args) and not any("=" in a for a in args))
+        or (name == "compgen" and "-e" in args)
+    )
+    return check_printenv(directory, name, args) if lists else []
 
 
 def check_printenv(directory, name, args):
@@ -537,16 +573,20 @@ COMMAND_CHECKS = {
     **dict.fromkeys(REMOTE_TOOLS, check_remote),
     **dict.fromkeys(ELEVATORS, check_elevated),
     **dict.fromkeys(("pacman", "paru", "yay"), check_system_packages),
-    **dict.fromkeys(("npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "cargo", "go", "pipx", "brew", "flatpak", "snap"), check_global_packages),
+    **dict.fromkeys(("npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "cargo", "go", "pipx", "brew", "flatpak", "snap",
+                     "apt", "apt-get", "dnf", "yum", "zypper", "apk", "gem", "docker", "podman", "twine"), check_global_packages),
+    **dict.fromkeys(("export", "declare", "typeset", "set", "compgen"), check_environment_listing),
     **dict.fromkeys(("reboot", "shutdown", "poweroff", "halt"), check_systemctl),
 }
 
 
 def added_text(tool_name, tool_input):
-    """Returns (before, after) for the part of the file the call changes."""
     if tool_name == "Write":
         path = tool_input["file_path"]
-        before = open(path).read() if os.path.exists(path) else ""
+        before = ""
+        if os.path.exists(path):
+            with open(path) as existing:
+                before = existing.read()
         return before, tool_input["content"]
     if tool_name == "MultiEdit":
         edits = tool_input["edits"]
@@ -585,13 +625,18 @@ def outside_scope(path):
     if not os.path.exists(scope_file):
         return False
     relative = os.path.relpath(os.path.abspath(path), top)
-    globs = [line.strip() for line in open(scope_file) if line.strip()]
+    with open(scope_file) as scope:
+        globs = [line.strip() for line in scope if line.strip()]
     return not any(fnmatch.fnmatch(relative, g) for g in globs)
 
 
 def check_file_tool(tool_name, tool_input):
     path = tool_input.get("file_path") or tool_input.get("path") or "."
-    if is_secret(os.path.abspath(path)):
+    full = os.path.realpath(os.path.expanduser(path))
+    holds_secrets = tool_name == "Grep" and any(d.startswith(full + "/") for d in SECRET_DIRS)
+    glob = tool_input.get("glob", "")
+    secret_glob = tool_name == "Grep" and glob and any(SECRET_FILE.search(glob.replace("*", fill)) for fill in ("", "x"))
+    if is_secret(full) or holds_secrets or secret_glob:
         decide("ask", f"{tool_name} on a secret ({path}): approve only if reading or changing it is intended.")
     if tool_name in ("Read", "Grep") or in_scratch(path):
         return
@@ -608,10 +653,13 @@ def check_file_tool(tool_name, tool_input):
 
 def main():
     payload = json.load(sys.stdin)
-    if payload["tool_name"] == "Bash":
-        check_command(payload["tool_input"]["command"], payload["cwd"])
-    else:
-        check_file_tool(payload["tool_name"], payload["tool_input"])
+    try:
+        if payload["tool_name"] == "Bash":
+            check_command(payload["tool_input"]["command"], payload["cwd"])
+        else:
+            check_file_tool(payload["tool_name"], payload["tool_input"])
+    except Exception as error:  # Every command is allowed, so a crashed guard must ask, never wave through.
+        decide("ask", f"The guard crashed ({type(error).__name__}: {error}), so it could not check this: approve only if it is safe.")
 
 
 main()

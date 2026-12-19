@@ -74,6 +74,39 @@ class GuardTest(unittest.TestCase):
             ("rsync -a src/ dst/", self.feature, "allow"),
             (f"echo {SKIP}", self.feature, "allow"),
             ("cat .env.example", self.feature, "allow"),
+            ("cat .env.local.example", self.feature, "allow"),
+            ("echo .env >> .gitignore", self.feature, "allow"),
+            ("grep -rn .env src && rg '.env' .", self.feature, "allow"),
+            ("find . -name .env", self.feature, "allow"),
+            ("curl -X POST http://localhost:3000/api -d '{}'", self.feature, "allow"),
+            ("curl --json '{}' 127.0.0.1:8080", self.feature, "allow"),
+            ("gh auth status", self.feature, "allow"),
+        ])
+
+    def test_review_misses_now_caught(self):
+        self.assertDecisions([
+            ("cat $HOME/.ssh/id_rsa", self.feature, "ask"),
+            ('cat "${HOME}/.ssh/config"', self.feature, "ask"),
+            ("cat credentials.json", self.feature, "ask"),
+            ("cat ~/.vault-token", self.feature, "ask"),
+            ("grep key secrets.yaml", self.feature, "ask"),
+            ("cat /proc/self/environ", self.feature, "ask"),
+            ("export -p", self.feature, "ask"),
+            ("set", self.feature, "ask"),
+            ("declare -x", self.feature, "ask"),
+            ("export FOO=1", self.feature, "allow"),
+            ("gh -R a/b pr create", self.feature, "ask"),
+            ("gh pr -R a/b merge 3", self.feature, "ask"),
+            ("glab mr rebase 4", self.feature, "ask"),
+            ("git lfs push origin main", self.feature, "ask"),
+            ("npm publish", self.feature, "ask"),
+            ("cargo publish", self.feature, "ask"),
+            ("docker push me/img", self.feature, "ask"),
+            ("docker build .", self.feature, "allow"),
+            ("apt install foo", self.feature, "ask"),
+            ("gem install rails", self.feature, "ask"),
+            ("chmod -x ~/bin/x", self.feature, "ask"),
+            ("curl -d x https://example.com", self.feature, "ask"),
         ])
 
     def test_secrets_ask(self):
@@ -227,6 +260,24 @@ class GuardTest(unittest.TestCase):
         self.assertIn("possible shortcut", shortcut["additionalContext"])
         self.assertEqual(file_tool("Edit", os.path.join(self.throwaway, "x.go"), **edit), {})
         self.assertEqual(file_tool("Read", os.path.join(self.feature, "main.go")), {})
+        grep_home = run_guard({"tool_name": "Grep", "tool_input": {"pattern": "x", "path": os.path.expanduser("~")}, "cwd": self.feature})
+        self.assertEqual(grep_home.get("permissionDecision"), "ask")
+        grep_env = run_guard({"tool_name": "Grep", "tool_input": {"pattern": "x", "glob": ".env*"}, "cwd": self.feature})
+        self.assertEqual(grep_env.get("permissionDecision"), "ask")
+        suppression = file_tool("Edit", os.path.join(self.feature, "a.ts"), old_string="let a", new_string="let a: any")
+        self.assertIn("suppression", suppression["additionalContext"])
+        weaker = file_tool("Edit", os.path.join(self.feature, "a_test.go"), old_string="assert(a)\nassert(b)", new_string="assert(a)")
+        self.assertIn("fewer assertions", weaker["additionalContext"])
+        scope_dir = os.path.join(self.feature, ".scratch")
+        os.makedirs(scope_dir, exist_ok=True)
+        with open(os.path.join(scope_dir, "scope"), "w") as scope:
+            scope.write("src/*\n")
+        self.assertEqual(file_tool("Write", os.path.join(self.feature, "src", "a.py"), content="x = 1\n"), {})
+        self.assertIn("outside the approved plan", file_tool("Write", os.path.join(self.feature, "b.py"), content="x = 1\n")["additionalContext"])
+
+    def test_a_crash_asks(self):
+        out = run_guard({"tool_name": "Edit", "tool_input": {"file_path": "/x.go"}, "cwd": "/"})
+        self.assertEqual(out.get("permissionDecision"), "ask")
 
 
 if __name__ == "__main__":
