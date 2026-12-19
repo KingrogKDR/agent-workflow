@@ -18,8 +18,10 @@ DENIED_COMMANDS = [
     (r"\bgit\s+restore\b(?![^|;&]*--staged)[^|;&]*\s\.(\s|$)", "discards uncommitted work"),
     (r"\bgit\s+clean\b[^|;&]*\s-[a-zA-Z]*f", "deletes untracked files"),
 ]
-FORCE_PUSH = re.compile(r"\bgit\s+push\b[^|;&]*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f\b|\s\+\S)")
-COMMIT = re.compile(r"\bgit\s+commit\b")
+GIT = r"\bgit\s+(?:-C\s+(?P<dir>\S+)\s+)?"
+FORCE_PUSH = re.compile(GIT + r"push\b[^|;&]*(\s--force(-with-lease)?\b|\s-[a-zA-Z]*f\b|\s\+\S)")
+COMMIT = re.compile(GIT + r"commit\b")
+CD = re.compile(r"(?:^|[;&|]\s*)cd\s+(\S+)")
 
 PROSE_EXTENSIONS = {".md", ".txt", ".rst"}
 UNLINKED_TODO = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b(?!\(#\d+\)|\(https?://)")
@@ -80,13 +82,26 @@ def check_command(command, cwd):
     for pattern, why in DENIED_COMMANDS:
         if re.search(pattern, command):
             decide("deny", f"Blocked by guard: this command {why}. Ask the user to run it themselves if it is really needed.")
-    on_default = git(cwd, "branch", "--show-current") == default_branch(cwd)
-    if FORCE_PUSH.search(command):
-        target = default_branch(cwd)
+    push = FORCE_PUSH.search(command)
+    if push:
+        repo = repo_of(push, command, cwd)
+        target = default_branch(repo)
+        on_default = git(repo, "branch", "--show-current") == target
         if on_default or re.search(rf"[\s:+]{re.escape(target)}(\s|$)", command):
             decide("deny", f"Blocked by guard: force-push to the default branch `{target}`.")
-    if COMMIT.search(command) and on_default:
-        decide("ask", "Commit on the default branch: approve, or have the agent branch first.")
+    commit = COMMIT.search(command)
+    if commit:
+        repo = repo_of(commit, command, cwd)
+        allowed = git(repo, "config", "--get", "guard.commitToDefault") == "allow"
+        if not allowed and git(repo, "branch", "--show-current") == default_branch(repo):
+            decide("ask", "Commit on the default branch: approve, or have the agent branch first.")
+
+
+def repo_of(match, command, cwd):
+    """Where a matched git command runs: its `-C <dir>`, else the last `cd <dir>` before it, else the session's cwd."""
+    cds = CD.findall(command[:match.start()])
+    target = match.group("dir") or (cds[-1] if cds else "")
+    return os.path.join(cwd, os.path.expanduser(target.strip("'\""))) if target else cwd
 
 
 def added_text(tool_name, tool_input):

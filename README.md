@@ -73,6 +73,8 @@ ln -s ~/Documents/agent-workflow/settings.json ~/.claude/settings.json
 ln -s ~/Documents/agent-workflow/hooks ~/.claude/hooks
 ```
 
+The guard asks before a commit on a repo's default branch. A repo without a PR flow opts out with `git config guard.commitToDefault allow`; set it here and in the Obsidian vault after cloning.
+
 `skills/synced/` is managed by claude.ai skill sync and is not tracked. `hooks/herdr-agent-state.sh` is managed by herdr: a herdr update overwrites it, and the change shows up here as a diff.
 
 ## Credits
