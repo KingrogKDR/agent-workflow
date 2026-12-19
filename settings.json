@@ -12,6 +12,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /home/kingrog/.claude/hooks/guard.py",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
