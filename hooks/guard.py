@@ -71,7 +71,6 @@ NON_FILE_OPTIONS = {
     **dict.fromkeys(PATTERN_FIRST, SEARCH_VALUES),
     "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
 }
-PROXY = re.compile(r"^(-x|--proxy|--preproxy|--socks)|proxy=")  # A proxy is another machine in the path.
 TRANSFER_OPTIONS_WITH_VALUE = {
     "curl": {"-o", "--output", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-H", "--header", "-e",
              "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert", "-E", "--key",
@@ -525,9 +524,19 @@ def check_permissions(directory, name, args):
     return []
 
 
+def uses_proxy(name, args):
+    """A proxy is another machine in the path: curl's -x (alone, attached or clustered), wget's `-e *proxy=`."""
+    if name == "curl":
+        return any(a.startswith(("--proxy", "--preproxy", "--socks")) or re.match(r"^-x\S", a)
+                   or (SHORT_CLUSTER.match(a) and "x" in a[1:]) for a in args)
+    settings = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-e", "--execute")]
+    settings += [a.split("=", 1)[1] for a in args if a.startswith("--execute=")]
+    return any(re.match(r"^\w*proxy\s*=", s) for s in settings)
+
+
 def to_local_host(name, args):
     """True when every host curl or wget would reach is this machine; option values like `-o out.json` aren't hosts."""
-    if any(PROXY.search(a) for a in args):
+    if uses_proxy(name, args):
         return False
     values, words, skip = TRANSFER_OPTIONS_WITH_VALUE[name], [], False
     for arg in args:
