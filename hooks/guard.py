@@ -63,11 +63,19 @@ FORGE_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname", "-X", "--method"}
 STRING_COMMANDS = {"echo", "printf"}  # Their words are text, not files they open.
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
 RECURSIVE_SEARCH = {"rg", "ag"}  # Recursive without a flag.
-# Options whose value is a pattern, glob or number rather than a file to open.
-NON_FILE_OPTIONS = {"-A", "-B", "-C", "-m", "-g", "-t", "-T", "-M", "-j", "--glob", "--iglob", "--include", "--exclude",
-                    "--exclude-dir", "--type", "--type-not", "--max-count", "--context", "--after-context",
-                    "--before-context", "--max-columns", "--threads", "-name", "-iname", "-path", "-ipath", "-regex",
-                    "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"}
+# Per command, the options whose value is a pattern, glob, number or output rather than a file to open.
+SEARCH_VALUES = {"-A", "-B", "-C", "-m", "-g", "-t", "-T", "-M", "-j", "--glob", "--iglob", "--include", "--exclude",
+                 "--exclude-dir", "--type", "--type-not", "--max-count", "--context", "--after-context",
+                 "--before-context", "--max-columns", "--threads"}
+NON_FILE_OPTIONS = {
+    **dict.fromkeys(PATTERN_FIRST, SEARCH_VALUES),
+    "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
+}
+TRANSFER_OPTIONS_WITH_VALUE = {
+    "-o", "--output", "-O", "--output-document", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-U",
+    "-H", "--header", "-e", "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert",
+    "-E", "--key", "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "--json",
+    "-T", "--upload-file", "-X", "--request", "--method", "--post-data", "--post-file", "--body-data", "--body-file"}
 HOSTNAME = re.compile(r"^[\w-]+(\.[\w-]+)+(:\d+)?(/|$)")
 LOCAL_URL = re.compile(r"^(https?://)?(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?(/|$)")
 PUBLISHING = {("npm", "publish"), ("npm", "login"), ("npm", "adduser"), ("npm", "token"), ("pnpm", "publish"),
@@ -362,16 +370,35 @@ def file_words(name, args):
     """The words a command may open as files: not text, patterns, globs or counts."""
     if name in STRING_COMMANDS:
         return []
-    words, skip = [], False
+    if name == "find":
+        return find_file_words(args)
+    values, words, skip = NON_FILE_OPTIONS.get(name, set()), [], False
     for arg in args:
         option = arg.split("=", 1)[0]
-        if skip or option in NON_FILE_OPTIONS:
-            skip = not skip and "=" not in arg and option in NON_FILE_OPTIONS
+        if skip or option in values:
+            skip = not skip and "=" not in arg and option in values
             continue
         words.append(arg.split("=", 1)[-1])
     if name in PATTERN_FIRST and not {"-e", "-f", "--regexp", "--file"} & set(args):
         pattern = next((i for i, w in enumerate(words) if not w.startswith("-")), None)
         words = [w for i, w in enumerate(words) if i != pattern]
+    return words
+
+
+def find_file_words(args):
+    """find's start points and the files its -exec commands open, judged as those commands would."""
+    words, i = [], 0
+    while i < len(args):
+        if args[i] in FIND_ACTIONS:
+            end = next((j for j in range(i + 1, len(args)) if args[j] in (";", "+")), len(args))
+            command = [a for a in args[i + 1:end] if a != "{}"]
+            words += file_words(os.path.basename(command[0]), command[1:]) if command else []
+            i = end + 1
+        elif args[i] in NON_FILE_OPTIONS["find"]:
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
     return words
 
 
@@ -494,7 +521,9 @@ def check_permissions(directory, name, args):
 
 
 def to_local_host(args):
-    hosts = [a for a in args if "://" in a or LOCAL_URL.match(a) or HOSTNAME.match(a)]
+    """True when every host curl or wget would reach is this machine; option values like `-o out.json` aren't hosts."""
+    words = [a for i, a in enumerate(args) if not a.startswith("-") and not (i and args[i - 1] in TRANSFER_OPTIONS_WITH_VALUE)]
+    hosts = [w for w in words if "://" in w or LOCAL_URL.match(w) or HOSTNAME.match(w)]
     return bool(hosts) and all(LOCAL_URL.match(h) for h in hosts)
 
 

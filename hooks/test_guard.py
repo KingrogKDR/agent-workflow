@@ -120,6 +120,14 @@ class GuardTest(unittest.TestCase):
             ("rg -g '*.pem' cert src", self.feature, "allow"),
             ("grep -rn token src", self.feature, "allow"),
             ("set -euo pipefail && declare -a arr && export PATH=/x:$PATH", self.feature, "allow"),
+            ("cat -A ~/.ssh/id_rsa", self.feature, "ask"),
+            ("ls -A ~/.ssh", self.feature, "ask"),
+            ("cp -T ~/.ssh/id_rsa x", self.feature, "ask"),
+            ("curl -X POST -d '{}' localhost:3000 -o r.json", self.feature, "allow"),
+            ("curl -d x -A mybot.v2 -b cookies.txt localhost:3000", self.feature, "allow"),
+            ("find . -name '*.py' -exec grep -l credentials {} +", self.feature, "allow"),
+            ("find . -exec grep -ln .env {} +", self.feature, "allow"),
+            ("find . -exec cat .env {} +", self.feature, "ask"),
         ])
 
     def test_secrets_ask(self):
