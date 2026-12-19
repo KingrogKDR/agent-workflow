@@ -15,7 +15,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|Write|MultiEdit",
+        "matcher": "Bash|Edit|Write|MultiEdit|Read|Grep",
         "hooks": [
           {
             "type": "command",
@@ -73,25 +73,11 @@
   "idleCompaction": false,
   "permissions": {
     "allow": [
-      "Bash(gofmt -l *)",
-      "Bash(glab issue view *)",
-      "Bash(glab mr view *)",
-      "Bash(go vet ./...)",
-      "Bash(go build ./...)",
-      "Bash(go test ./...)",
-      "Bash(zig fmt --check *)",
-      "Bash(glab mr list *)",
-      "Bash(glab issue list *)",
-      "Bash(glab label list *)",
-      "Bash(glab mr diff *)",
-      "Bash(deck ls)",
-      "Bash(deck ls *)",
-      "Bash(deck show *)",
-      "Bash(go version)",
-      "Bash(glab auth status)"
+      "Bash"
     ],
     "additionalDirectories": [
       "/tmp"
-    ]
+    ],
+    "defaultMode": "acceptEdits"
   }
 }

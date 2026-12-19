@@ -5,7 +5,7 @@ My agent skills, coding standard and global agent instructions for Claude Code.
 ```text
 CLAUDE.md          # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
 settings.json      # Claude Code settings: the hooks and permission rules that enforce CLAUDE.md
-hooks/             # hook scripts settings.json runs: guard.py (deny, ask, and warn on edits outside an approved plan's `.scratch/scope`), checks.py (format, lint, test); `python3 hooks/test_guard.py` tests the guard
+hooks/             # hook scripts settings.json runs: guard.py (the safety net, see Guard), checks.py (format, lint, test)
 skills/            # one folder per skill; see Skills below
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── LEARNING.md    # rules, hint ladder and log formats the learning skills share
@@ -57,6 +57,16 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 | `teach` | you want to learn a topic over many sessions, from trusted sources |
 | `study` | you want to learn a codebase, a distributed system or unfamiliar code by predicting it |
 
+## Guard
+
+`settings.json` runs in acceptEdits mode and allows every shell command, so the agent works without prompts. `hooks/guard.py` is the safety net for what is personal, private or security-relevant:
+
+- **Asks** before touching secrets (`.env*`, `~/.ssh`, `~/.gnupg`, cloud and forge credentials, password stores, browser profiles, printing the environment), sending data off the machine (`git push`, `curl`/`wget` uploads, `ssh`/`scp`/remote `rsync`, `gh`/`glab` writes) and changing the system (package installs and removals, system services, permissions outside a repo or `/tmp`).
+- **Denies** root commands (`sudo` and friends: the agent gives you the command to run) and data loss: destructive git commands, force-pushing the default branch, `rm -r` outside a repo or `/tmp`, and skipping the repo's hooks.
+- **Notes** possible shortcuts (an unlinked TODO, a lint or type suppression, a skipped test, fewer assertions) and edits outside an approved plan's scope to the agent, without prompting you.
+
+Edits under `/tmp`, which a reboot clears, skip the data-loss rules and the notes; `/tmp` is also a working directory, so edits there need no approval. `python3 hooks/test_guard.py` tests the guard.
+
 ## Checks
 
 `hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most 3 times, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
@@ -73,8 +83,6 @@ ln -s ~/Documents/agent-workflow/settings.json ~/.claude/settings.json
 ln -s ~/Documents/agent-workflow/hooks ~/.claude/hooks
 ```
 
-The guard asks before a commit on a repo's default branch. A repo without a PR flow opts out with `git config guard.commitToDefault allow`; set it here and in the Obsidian vault after cloning.
-Commands and edits under `/tmp` are never guarded, since a reboot clears it; `settings.json` also makes `/tmp` a working directory, so acceptEdits mode accepts edits there.
 
 `skills/synced/` is managed by claude.ai skill sync and is not tracked. `hooks/herdr-agent-state.sh` is managed by herdr: a herdr update overwrites it, and the change shows up here as a diff.
 
