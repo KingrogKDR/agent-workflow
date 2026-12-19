@@ -5,7 +5,7 @@ My agent skills, coding standard and global agent instructions for Claude Code.
 ```text
 CLAUDE.md          # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
 settings.json      # Claude Code settings: the hooks and permission rules that enforce CLAUDE.md
-hooks/             # hook scripts settings.json runs
+hooks/             # hook scripts settings.json runs: guard.py (deny and ask), checks.py (format, lint, test)
 skills/
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
 ├── implement/     # implement a ticket or spec
@@ -15,6 +15,10 @@ skills/
 ├── to-spec/  to-tickets/  drive/  tdd/  pr/  research/  diagnosing-bugs/  domain-modeling/
 └── prototype/  resolving-merge-conflicts/  improve-codebase-architecture/  …
 ```
+
+## Checks
+
+`hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
 
 ## Install
 
