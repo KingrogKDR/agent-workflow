@@ -192,9 +192,14 @@ class GuardTest(unittest.TestCase):
             ("find . -exec env git status {} ;", self.feature, "ask"),
             ("xargs --max-args 1 git status", self.feature, "ask"),
             ("xargs --null git status", self.feature, "ask"),
+            ("xargs --null grep git", self.feature, "allow"),
             ("parallel -j 4 git status ::: a", self.feature, "ask"),
             ("watch -d git status", self.feature, "ask"),
             ("xargs -n1 grep git", self.feature, "allow"),
+            ("parallel --halt now,fail=1 --bar git status ::: x", self.feature, "ask"),
+            ("xargs --foo x --bar git status", self.feature, "ask"),
+            ("xargs --verbose grep git", self.feature, "allow"),
+            ("watch -n1 -- git status", self.feature, "ask"),
         ])
 
     def test_unparseable_git_command_asks(self):

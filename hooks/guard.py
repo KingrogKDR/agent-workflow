@@ -33,6 +33,7 @@ RUNNER_OPTIONS_WITH_VALUE = {
     "parallel": {"-j", "-P", "-n", "-N", "-L", "-I", "-d", "-S", "-a", "--jobs", "--max-args", "--arg-file", "--delimiter"},
     "watch": {"-n", "--interval"},
 }
+RUNNER_FLAGS = {"--", "--null", "--verbose", "--no-run-if-empty", "--interactive", "--exit", "--open-tty", "--show-limits", "--differences", "--no-title"}
 FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SHORT_CLUSTER = re.compile(r"^-[a-zA-Z]+$")
@@ -289,12 +290,15 @@ def runs_git_or_shell(name, args):
     elif name in RUNNER_OPTIONS_WITH_VALUE:
         starts, i = [], 0
         while i < len(args) and args[i].startswith("-"):
-            if args[i] in RUNNER_OPTIONS_WITH_VALUE[name]:
+            option = args[i]
+            unknown_long = option.startswith("--") and "=" not in option and option not in RUNNER_FLAGS
+            if option in RUNNER_OPTIONS_WITH_VALUE[name]:
                 i += 2
-                continue
-            if args[i].startswith("--") and "=" not in args[i]:
-                starts.append(i + 2)  # An unknown long option may take the next word as its value.
-            i += 1
+            elif unknown_long and i + 1 < len(args) and not args[i + 1].startswith("-"):
+                starts.append(i + 1)  # The next word is the command, or this option's value: check it, then scan on.
+                i += 2
+            else:
+                i += 1
         starts.append(i)
     else:
         return False
