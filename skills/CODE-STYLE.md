@@ -25,7 +25,7 @@ A comment says what the code cannot. Write it as short as its reason allows, in 
 - an interface comment (below);
 - a directive a tool reads (`//go:build`, `//nolint:…`, `# type: ignore`, a license header, a tool-read `TODO`).
 
-What and how belong to the code. Commented-out code goes to version control, and deferred work to the feature's `STATE.md` or the issue tracker, never to a `TODO`.
+What and how belong to the code. Commented-out code goes to version control, and deferred work to the feature's `STATE.md` or the issue tracker. The one `TODO` is a shortcut the user approved, written `TODO(#<n>): <what's left, why>` with its follow-up issue (CLAUDE.md, Root cause).
 
 ```go
 // Bad: restates the code.

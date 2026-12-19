@@ -2,8 +2,12 @@
 
 ## Principles
 
-- **Less is more.** Write the least code and prose that does the job.
-- **Trade-offs.** Spend effort where a defect costs most: correctness, interfaces, persisted data, security, the hot path; elsewhere, good enough is done. Make a fix only when it removes more than it adds in code, indirection, churn and risk.
+- **Root cause.** Fix the cause, never only the symptom. A **shortcut** makes the symptom go away while the cause stays: a guard or try/catch around bad state, a retry or sleep for a race, a skipped or loosened test, a special case for one input, a cast or `any`, a disabled check (`--no-verify`, `eslint-disable`). One is worth taking only when the full fix costs more than the problem, and that is the user's call: stop and give the root cause, the full fix's cost (files, risk, churn), the shortcut and the debt it leaves. An approved shortcut gets a follow-up issue in the tracker (`/home/kingrog/.claude/skills/ISSUE-TRACKER.md`), a `TODO(#<n>): <what's left, why>` at the site, and a deferred-work line in the feature's STATE.md.
+- **Done means proven.** Reproduce the problem before fixing it (a failing test or command), then show it gone and every check that passed before still passing. Before changing a function, type or interface, list its callers and how each is affected. Report each check by command and result and name what you did not verify; half done is reported as not done.
+- **Less is more.** Write the least code and prose that does the job. It decides how small the root-cause fix is, never whether to make it.
+- **Trade-offs.** Spend effort where a defect costs most: correctness, interfaces, persisted data, security, the hot path. Good enough is done only for polish: naming, prose, non-critical structure. Make an unrequested cleanup only when it removes more than it adds in code, indirection, churn and risk.
+- **Steerable.** State your assumptions before acting, and ask when the request or spec is ambiguous. A change to more than 3 files or to an interface needs an approved plan first; write its file list to `<git-root>/.scratch/scope`. Commit each slice on its own, and have a fresh-context reviewer (`code-review` skill) check a non-trivial diff before reporting done.
+- **Guards over prose.** A mistake that happens twice becomes a hook, deny rule, test or script, never just another sentence.
 - **Direct.** Lead with the result, give only the context needed to act. Replies, commits, PRs, docs and code all read this way.
 - **Valid states only.** Build for states the system can reach: no module, option, abstraction, guard or test for one it can't. Reaching an invalid state is a bug upstream: fix it there.
 - **Vertical slices.** Plan and build in thin end-to-end slices that each work on their own, never layer by layer.
