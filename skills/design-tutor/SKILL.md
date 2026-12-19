@@ -31,6 +31,6 @@ Done when they stop, or a constraint breaks the design in a way they cannot yet 
 
 ## 4. Close
 
-Have them write the design down with a verification plan: the tests or experiments that would show it holds. Before they build it, run the contract from `LEARNING.md`. Add a recall prompt for the trade-off they learned.
+Run the contract from `LEARNING.md` on the design's main interface, then have them write the design down with a verification plan: the experiments or measurements beyond those tests that would show it holds. Add a recall prompt for the trade-off they learned.
 
-Done when the design and its verification plan are written.
+Done when the design, its contract tests and its verification plan are written.

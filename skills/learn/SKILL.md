@@ -18,7 +18,7 @@ Match their request to one row. When two rows fit, ask one short question to cho
 | solve a problem or build something, with hints | `/hint` |
 | find why their code fails | `/debug-tutor` |
 | learn from a bug they just fixed | `/autopsy` |
-| pick up one new concept or API | `/hint` on a problem that needs it, then `/explain` |
+| pick up one new concept or API through a problem that needs it | `/hint` |
 | check they understand a concept or API | `/explain` |
 | get their code reviewed and learn from it | `/review-tutor` |
 | design a feature or stress-test a solution | `/design-tutor` |

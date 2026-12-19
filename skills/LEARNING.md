@@ -10,7 +10,7 @@ The loop a session moves through: attempt, predict, hint, build, test, explain, 
 - **One question at a time**, then wait for the answer.
 - **Smallest intervention**: climb the ladder below one rung at a time.
 - **Own code first.** Draw material from the repo the session runs in, or a repo or feature folder the user names. Pick a real function and a concrete input ("what does `EvaluateCostCategory` return for this line?") and cite `file:line`. Use a toy example only for a concept their code lacks.
-- **Source over memory.** Settle API, framework, runtime and performance claims in the docs, the source, a measurement or a small experiment the user runs, and say how sure you are of each claim apart from whether it is verified.
+- **Source over memory.** Settle API, framework, runtime and performance claims in the docs, the source, a measurement or a small experiment the user runs, and state your confidence in each claim separately from whether you verified it.
 - **Recall is not recognition.** An answer the user agrees with or picks out proves nothing; count only what they produce unprompted.
 - **Adapt.** After repeated success, ask deeper why questions, add a constraint or ask for transfer to a new context. After repeated struggle, shrink the hint, isolate the one misconception and revisit its prerequisite.
 - **Name the error kind** (the `Kind` list below). Correct the smallest misconception first, then have the user restate the repaired idea.
@@ -35,7 +35,7 @@ Before building, the user writes the contract in one sentence and names the smal
 
 ## Logs
 
-Record only what sticks: a misconception, a recurring weakness, a durable insight. Never a trivial slip. Dated entries are appended and stay as written, except the fields skills update: a question's `Status` and a recall prompt's schedule. A new recall prompt starts at `Confidence: low` and `Next review` tomorrow. `Subject` links the subject note's heading when one covers it; otherwise leave the line out. Keep the user's original reasoning apart from the corrected one.
+Record only what sticks: a misconception, a recurring weakness, a durable insight. Never a trivial slip. Dated entries are appended and stay as written, except the fields skills update: a question's `Status` and a recall prompt's schedule. A new recall prompt starts with `Last reviewed: never`, `Confidence` from the session's verdict (else `low`) and `Next review` tomorrow; it is due once `Next review` is today or past. `Subject` links the subject note's heading when one covers it; otherwise leave the line out. Keep the user's original reasoning apart from the corrected one.
 
 - **Concepts** go to the subject note, following the Topics rule in `CLAUDE.md`.
 - **Mistakes**: `~/Documents/Obsidian/work-learnings/mistakes.md`.
@@ -51,7 +51,7 @@ Entry formats:
 - **Correct model:**
 - **Missed signal:** <evidence that could have shown it earlier>
 - **Kind:** <slip | syntax/API | terminology | mental model | control flow | state | assumption | environment | decomposition | debugging process>
-- **Pattern:** <isolated (a one-off) | repeated (an earlier entry has the same Kind) | conceptual weakness (a wrong model of something they use) | missing domain knowledge (never learned it) | weak process (how they debugged or worked hid it)>
+- **Pattern:** <the first that fits, in this order: repeated (an earlier entry has the same Kind) | conceptual weakness (a wrong model of something they use) | missing domain knowledge (never learned it) | weak process (how they debugged or worked hid it) | isolated (a one-off)>
 - **Prevention:** <habit, test or tool>
 - **Follow-up:** <exercise, or none>
 - **Subject:** [[<subject-note>#<Heading>]]
