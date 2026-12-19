@@ -6,15 +6,56 @@ My agent skills, coding standard and global agent instructions for Claude Code.
 CLAUDE.md          # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
 settings.json      # Claude Code settings: the hooks and permission rules that enforce CLAUDE.md
 hooks/             # hook scripts settings.json runs: guard.py (deny, ask, and warn on edits outside an approved plan's `.scratch/scope`), checks.py (format, lint, test)
-skills/
+skills/            # one folder per skill; see Skills below
 ├── CODE-STYLE.md  # coding standard every code-writing skill follows
-├── implement/     # implement a ticket or spec
-├── code-review/   # two-axis review: standards and spec
-├── understand-pr/ # gate a PR on understanding every hunk; reject oversized ones
-├── study/       # learn a codebase or distributed system by predicting, then checking
-├── to-spec/  to-tickets/  drive/  tdd/  pr/  research/  diagnosing-bugs/  domain-modeling/
-└── prototype/  resolving-merge-conflicts/  improve-codebase-architecture/  …
+├── LEARNING.md    # rules, hint ladder and log formats the learning skills share
+└── ISSUE-TRACKER.md  # where follow-up issues go
 ```
+
+## Skills
+
+Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when the request matches.
+
+### Working
+
+| Skill | Reach for it when |
+|---|---|
+| `grilling` *auto* | a plan or idea needs stress-testing, or you want to brainstorm before deciding |
+| `grill-with-docs` | the same, and the settled terms and decisions should land in a glossary and ADRs |
+| `to-spec` | a conversation has settled a feature and it needs writing into `spec.md` |
+| `to-tickets` | a spec is ready to split into tracer-bullet tickets |
+| `implement` | the agent should build a ticket or spec |
+| `drive` | you want to write a ticket's core logic yourself, with the agent navigating |
+| `tdd` *auto* | a feature or fix should be built test-first |
+| `prototype` | a design question about logic or UI is cheaper to answer with throwaway code |
+| `diagnosing-bugs` *auto* | something is broken, failing or slow and the agent should find why |
+| `codebase-design` *auto* | you are shaping a module's interface or seam |
+| `improve-codebase-architecture` | you want a scan of a codebase for modules worth deepening |
+| `domain-modeling` *auto* | terminology needs pinning down in a glossary, or a decision in an ADR |
+| `research` *auto* | a question needs answering from primary sources, in the background |
+| `code-review` *auto* | a branch, PR or work in progress needs review before it is called done |
+| `understand-pr` | you are about to approve a PR and want to understand every hunk first |
+| `pr` *auto* | a PR or MR needs its description |
+| `resolving-merge-conflicts` | a merge or rebase stopped on conflicts |
+| `retro` | a session went badly and the environment should change so it doesn't again |
+| `writing-for-agents` *auto* | you are writing or editing a skill or `CLAUDE.md` |
+
+### Learning
+
+You do the thinking; the agent asks, hints and checks. Each skill follows [`skills/LEARNING.md`](skills/LEARNING.md), draws on your own code first, and logs what sticks to `~/Documents/Obsidian/work-learnings/` (`mistakes.md`, `questions.md`, `review.md`, and the subject notes). Say "ship this" to leave a learning skill and work normally.
+
+| Skill | Reach for it when |
+|---|---|
+| `learn` | you want to learn but don't know which skill fits; it points you to one |
+| `hint` | you are stuck on a problem or building something and want the smallest hint, not the answer |
+| `debug-tutor` | your code fails and you want to find the cause yourself |
+| `autopsy` | you just fixed a non-trivial bug and want to know what would have caught it |
+| `explain` | you think you understand a concept or API and want to prove it by teaching it back |
+| `review-tutor` | you wrote code and want a review that makes you find the issues |
+| `design-tutor` | you are designing a feature, or want your solution challenged one constraint at a time |
+| `retrieve` | you start a session and want a short recall quiz on past material |
+| `teach` | you want to learn a topic over many sessions, from trusted sources |
+| `study` | you want to learn a codebase, a distributed system or unfamiliar code by predicting it |
 
 ## Checks
 
@@ -36,4 +77,4 @@ ln -s ~/Documents/agent-workflow/hooks ~/.claude/hooks
 
 ## Credits
 
-Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `resolving-merge-conflicts` and `improve-codebase-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md). `CODE-STYLE.md`'s Simplicity and Architecture rules borrow from Cursor's [thermo-nuclear code quality review](https://github.com/cursor/plugins/tree/main/thermos), and `SMELLS.md`'s numeric triggers from [oxlint](https://oxc.rs/docs/guide/usage/linter/rules)'s complexity rules.
+The learning skills and `LEARNING.md` are adapted from [Manware's AI Learning Toolkit](https://github.com/i-am-manware/Manware-s-AI-Learning-Toolkit). Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `resolving-merge-conflicts` and `improve-codebase-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md). `CODE-STYLE.md`'s Simplicity and Architecture rules borrow from Cursor's [thermo-nuclear code quality review](https://github.com/cursor/plugins/tree/main/thermos), and `SMELLS.md`'s numeric triggers from [oxlint](https://oxc.rs/docs/guide/usage/linter/rules)'s complexity rules.
