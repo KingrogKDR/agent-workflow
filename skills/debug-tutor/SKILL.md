@@ -25,3 +25,5 @@ Repeat until they find the cause. Done when they have fixed it and shown the fix
 ## Close
 
 Classify the cause with a `Kind` from the mistakes format and explain the classification in a sentence. For a non-trivial bug, offer `/autopsy`.
+
+Done when the cause is classified.

@@ -30,3 +30,5 @@ Done when they have solved it.
 ## 4. Close
 
 Have them explain why the solution works and run the tests. Log a misconception or insight if one surfaced.
+
+Done when they have explained it and the tests pass.

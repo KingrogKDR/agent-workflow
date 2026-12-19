@@ -35,7 +35,7 @@ List every repo file documenting how code should be written; `CODING_STANDARDS.m
 
 ## 4. Spawn both sub-agents
 
-Issue both calls together, in the foreground, each on `model: "sonnet"` (Sonnet 5.5). Give each the diff command and commit list, plus:
+Issue both calls together, in the foreground, each on `model: "sonnet"`. Give each the diff command and commit list, plus:
 
 **Standards**: the standards file list, with `CODE-STYLE.md` and `SMELLS.md` pasted in full (it has no other access to them), and the brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard, citing the standard (file + rule); and (b) any baseline smell, named, with the hunk quoted. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, baseline smells are always judgement calls, and a documented repo standard overrides the baseline. For each finding, name its fix and weigh it: a fix costing more than the smell is reported as 'leave it', not a defect. Also flag any change in the diff that is a cure worse than its disease: a refactor, abstraction or guard adding more complexity than the problem it addresses. Rank findings by what the defect would cost (correctness, interfaces, persisted data, security, the hot path), structural regressions (architecture, coupling, spaghetti growth) first among equals, and prefer a few high-conviction findings to many nits. Skip anything tooling enforces. Under 400 words."
 

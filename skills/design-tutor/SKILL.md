@@ -25,10 +25,12 @@ Done when they have chosen and justified.
 
 ## 3. Constraints
 
-When they are ready, add one constraint: more scale, concurrency, less memory, a network or database failure, several servers, a latency budget, an attacker, or years of maintenance. Have them predict which part gives way before changing anything; they propose and make the change, then you challenge and they verify it. Add the next constraint only after their attempt and reflection; keep adding while they choose well.
+When they are ready, add one constraint: more scale, concurrency, less memory, a network or database failure, several servers, a latency budget, an attacker, or years of maintenance. Have them predict which part gives way before changing anything; they propose and make the change, then you challenge and they verify it. Add the next constraint only after their attempt and reflection; while they choose well, keep adding constraints they did not see coming.
 
 Done when they stop, or a constraint breaks the design in a way they cannot yet repair (log it in `questions.md`).
 
 ## 4. Close
 
-Have them write the design down with its contract (from `LEARNING.md`) and a verification plan: the tests or experiments that would show it holds. Add a recall prompt for the trade-off they learned.
+Have them write the design down with a verification plan: the tests or experiments that would show it holds. Before they build it, run the contract from `LEARNING.md`. Add a recall prompt for the trade-off they learned.
+
+Done when the design and its verification plan are written.

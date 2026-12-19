@@ -24,8 +24,10 @@ Done when every section is filled.
 
 ## 2. Assess
 
-Correct only what is wrong. Set its `Kind`, then its `Pattern`: `repeated` when `mistakes.md` holds an earlier entry of the same `Kind`. A repeated pattern's prevention should be a check, not a habit (CLAUDE.md, Guards over prose).
+Correct only what is wrong. Set its `Kind`, then its `Pattern`, searching `mistakes.md` for earlier entries of the same `Kind`. A repeated pattern's prevention should be a check, not a habit (CLAUDE.md, Guards over prose).
 
 ## 3. Record
 
 Append the entry to `mistakes.md` (sections map to its fields; Root concept goes in Correct model), add a recall prompt to `review.md`, and set `Follow-up` to an exercise only when it builds independent capability.
+
+Done when the entry and its recall prompt are written.

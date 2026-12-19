@@ -26,3 +26,5 @@ Done when every finding is discovered or revealed.
 ## 3. Close
 
 Have them name the change that matters most, make it, and prove it with a test. Log a mistake for any conceptual finding.
+
+Done when the change is made and its test passes.
