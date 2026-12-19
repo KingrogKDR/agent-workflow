@@ -71,7 +71,8 @@ NON_FILE_OPTIONS = {
     **dict.fromkeys(PATTERN_FIRST, SEARCH_VALUES),
     "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
 }
-TRANSFER_OPTIONS_WITH_VALUE = {  # A proxy (-x, -e use_proxy) is a host, so it is never skipped.
+PROXY = re.compile(r"^(-x|--proxy|--preproxy|--socks)|proxy=")  # A proxy is another machine in the path.
+TRANSFER_OPTIONS_WITH_VALUE = {
     "curl": {"-o", "--output", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-H", "--header", "-e",
              "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert", "-E", "--key",
              "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "--json", "-T",
@@ -526,8 +527,16 @@ def check_permissions(directory, name, args):
 
 def to_local_host(name, args):
     """True when every host curl or wget would reach is this machine; option values like `-o out.json` aren't hosts."""
-    values = TRANSFER_OPTIONS_WITH_VALUE[name]
-    words = [a for i, a in enumerate(args) if not a.startswith("-") and not (i and args[i - 1] in values)]
+    if any(PROXY.match(a) for a in args):
+        return False
+    values, words, skip = TRANSFER_OPTIONS_WITH_VALUE[name], [], False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg.startswith("-"):
+            skip = arg in values or bool(SHORT_CLUSTER.match(arg) and "-" + arg[-1] in values)
+        else:
+            words.append(arg)
     hosts = [w for w in words if "://" in w or LOCAL_URL.match(w) or HOSTNAME.match(w)]
     return bool(hosts) and all(LOCAL_URL.match(h) for h in hosts)
 

