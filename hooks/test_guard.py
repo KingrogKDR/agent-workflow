@@ -109,6 +109,39 @@ class GuardTest(unittest.TestCase):
             ("git status && ls", self.feature, "allow"),
         ])
 
+    def test_shell_shapes_an_agent_writes(self):
+        hard, skip = "--" + "hard", "--no-" + "verify"
+        fresh = os.path.join(os.path.dirname(self.main), "fresh")
+        subprocess.run(["git", "init", "-q", "-b", "main", fresh], check=True)
+        self.assertDecisions([
+            ("git commit -F - <<'EOF'\ndon't do it\nEOF", self.exempt, "allow"),
+            ("git commit -F - <<'EOF'\ngit push --force is blocked\nEOF", self.exempt, "allow"),
+            (f"cat <<EOF\ngit reset {hard}\n{skip}\nEOF", self.exempt, "allow"),
+            ("git commit -m \"$(cat <<'EOF'\nfix: don't break\nEOF\n)\"", self.exempt, "allow"),
+            ("git commit -m \"$(cat <<'EOF'\nfix\nEOF\n)\"", self.main, "ask"),
+            ("ls >/dev/null 2>&1 && git commit -m x", self.main, "ask"),
+            ("env A=1 git commit -m x", self.main, "ask"),
+            ("sudo -u me git commit -m x", self.main, "ask"),
+            ("if true; then git commit -m x; fi", self.main, "ask"),
+            (f"bash -lc 'git -C {self.main} commit -m x'", self.exempt, "ask"),
+            (f"(cd {self.exempt})&&git commit -m x", self.main, "ask"),
+            (f"git reset \\\n {hard}", self.feature, "deny"),
+            (f"git --git-dir={self.main}/.git commit -m x", self.exempt, "ask"),
+            ("echo \"$(git commit -m x)\"", self.main, "ask"),
+            ("tee >(git commit -m x)", self.main, "ask"),
+            ("xargs git commit -m x", self.exempt, "ask"),
+            ("git commit -m x", fresh, "ask"),
+            (f"cd -- {self.exempt} && git commit -m x", self.main, "allow"),
+            ("git checkout ./", self.feature, "deny"),
+            ("git commit -n -m x", self.feature, "deny"),
+            ("git commit -am 'no -n here'", self.feature, "allow"),
+            ("git push -f origin HEAD:refs/heads/main", self.feature, "deny"),
+            ("git push --force --all", self.feature, "deny"),
+            ("git push --force origin feat", self.main, "allow"),
+            ("git clean -nfd", self.feature, "allow"),
+            (f"echo {skip}", self.feature, "allow"),
+        ])
+
     def test_unparseable_git_command_asks(self):
         self.assertDecisions([
             ("git commit -m 'unclosed", self.feature, "ask"),
