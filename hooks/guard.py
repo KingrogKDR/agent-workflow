@@ -4,6 +4,7 @@
 Reads the hook payload on stdin and prints a permission decision, or nothing to let the call through.
 Rules come from CLAUDE.md (Root cause): a shortcut is the user's call, so it surfaces as a prompt.
 """
+import fnmatch
 import json
 import os
 import re
@@ -33,6 +34,25 @@ SHORTCUT_MARKERS = {
 TEST_FILE = re.compile(r"(^|/)(tests?/|__tests__/)|[._-](test|spec)\.\w+$|_test\.go$|(^|/)test_\w+\.py$")
 TEST_SHORTCUTS = r"\.skip\(|\bx(it|describe)\(|\.only\(|@pytest\.mark\.skip|\bt\.Skip\(|\bsleep\(|time\.sleep\(|setTimeout\("
 ASSERTION = re.compile(r"\b(assert\w*|expect|require\.\w+|t\.(Error|Fatal)\w*)\b")
+
+
+def warn(context):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": context}}))
+    sys.exit(0)
+
+
+def outside_scope(path):
+    """True when the repo has an approved plan scope (`.scratch/scope`, one glob per line) that misses this file."""
+    directory = os.path.dirname(os.path.abspath(path))
+    while not os.path.isdir(directory):  # A new file may sit in folders the edit creates.
+        directory = os.path.dirname(directory)
+    repo = git(directory, "rev-parse", "--show-toplevel")
+    scope_file = os.path.join(repo, ".scratch", "scope") if repo else ""
+    if not os.path.exists(scope_file):
+        return False
+    relative = os.path.relpath(os.path.abspath(path), repo)
+    globs = [line.strip() for line in open(scope_file) if line.strip()]
+    return not any(fnmatch.fnmatch(relative, g) for g in globs)
 
 
 def decide(decision, reason):
@@ -106,6 +126,11 @@ def check_edit(tool_name, tool_input):
         decide("ask", "Possible shortcut (CLAUDE.md, Root cause): " + "; ".join(findings) + ". Approve only if the full fix costs more than the problem.")
 
 
+def check_scope(path):
+    if outside_scope(path):
+        warn(f"{path} is outside the approved plan's scope (.scratch/scope). If the plan was wrong, stop and re-plan with the user; if the file belongs, add it to the scope and say so.")
+
+
 def main():
     payload = json.load(sys.stdin)
     tool_input = payload["tool_input"]
@@ -113,6 +138,7 @@ def main():
         check_command(tool_input["command"], payload["cwd"])
     else:
         check_edit(payload["tool_name"], tool_input)
+        check_scope(tool_input["file_path"])
 
 
 main()
