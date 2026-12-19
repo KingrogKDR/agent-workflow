@@ -71,7 +71,8 @@ NON_FILE_OPTIONS = {
     **dict.fromkeys(PATTERN_FIRST, SEARCH_VALUES),
     "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
 }
-CURL_PROXY_OPTIONS = {"--proxy", "--preproxy", "--socks4", "--socks4a", "--socks5", "--socks5-hostname"}
+CURL_PROXY_OPTIONS = {"--proxy", "--proxy1.0", "--preproxy", "--socks4", "--socks4a", "--socks5", "--socks5-hostname"}
+WGET_SHORT_WITH_VALUE = set("oaiBtOTwPUlARDIXQ")
 TRANSFER_OPTIONS_WITH_VALUE = {
     "curl": {"-o", "--output", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-H", "--header", "-e",
              "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert", "-E", "--key",
@@ -531,7 +532,20 @@ def uses_proxy(name, args):
     if name == "curl":
         return any(a.split("=", 1)[0] in CURL_PROXY_OPTIONS or re.match(r"^-x\S", a)
                    or (SHORT_CLUSTER.match(a) and "x" in a[1:]) for a in args)
-    return any(a.startswith("--execute") or re.match(r"^-[a-zA-Z]*e", a) for a in args)
+    return any(wget_sets_option(a) for a in args)
+
+
+def wget_sets_option(arg):
+    """`--execute` or an abbreviation of it, or `-e` in a short cluster before any letter that takes a value."""
+    option = arg.split("=", 1)[0]
+    if option.startswith("--"):
+        return len(option) >= len("--exe") and "--execute".startswith(option)
+    for letter in arg[1:] if arg.startswith("-") else "":
+        if letter == "e":
+            return True
+        if letter in WGET_SHORT_WITH_VALUE:
+            return False
+    return False
 
 
 def to_local_host(name, args):
