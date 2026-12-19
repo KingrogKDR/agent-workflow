@@ -187,6 +187,14 @@ class GuardTest(unittest.TestCase):
             ("git commit -nm x", self.feature, "deny"),
             ("find . -name '*.py' | xargs grep -n git", self.feature, "allow"),
             ("find . -name git -type d", self.feature, "allow"),
+            ("xargs env git status", self.feature, "ask"),
+            ("xargs -r timeout 5 git status", self.feature, "ask"),
+            ("find . -exec env git status {} ;", self.feature, "ask"),
+            ("xargs --max-args 1 git status", self.feature, "ask"),
+            ("xargs --null git status", self.feature, "ask"),
+            ("parallel -j 4 git status ::: a", self.feature, "ask"),
+            ("watch -d git status", self.feature, "ask"),
+            ("xargs -n1 grep git", self.feature, "allow"),
         ])
 
     def test_unparseable_git_command_asks(self):

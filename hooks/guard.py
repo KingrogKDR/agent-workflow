@@ -7,7 +7,7 @@ A commit on a repo's default branch asks too, unless the repo sets `git config g
 
 Commands are checked against an agent's mistakes, not deliberate evasion: the guard follows the shell
 shapes an agent writes (cd chains, subshells, heredocs, wrappers, `bash -c`) and asks when it can't.
-Nothing under /tmp is guarded: a reboot clears it.
+Git calls in a repo under /tmp, and edits there, are not guarded: a reboot clears it.
 """
 import fnmatch
 import json
@@ -27,8 +27,12 @@ KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "{", "!", "and
 WRAPPERS = {"env", "command", "builtin", "sudo", "time", "nice", "nohup", "exec", "timeout", "stdbuf"}
 WRAPPER_OPTIONS_WITH_VALUE = {"-u", "-g", "-n", "-s", "-k", "-C", "-D"}
 SHELLS = {"bash", "sh", "zsh", "fish", "dash"}
-RUNNERS = {"xargs", "parallel", "watch"}
-RUNNER_OPTIONS_WITH_VALUE = {"-I", "-n", "-P", "-d", "-L", "-s", "-E", "-a"}
+RUNNER_OPTIONS_WITH_VALUE = {
+    "xargs": {"-I", "-n", "-P", "-d", "-L", "-s", "-E", "-a", "--max-args", "--max-procs", "--delimiter", "--max-lines",
+              "--max-chars", "--eof", "--arg-file", "--replace", "--process-slot-var"},
+    "parallel": {"-j", "-P", "-n", "-N", "-L", "-I", "-d", "-S", "-a", "--jobs", "--max-args", "--arg-file", "--delimiter"},
+    "watch": {"-n", "--interval"},
+}
 FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SHORT_CLUSTER = re.compile(r"^-[a-zA-Z]+$")
@@ -281,15 +285,21 @@ def options(args, short_with_value="", long_with_value=()):
 def runs_git_or_shell(name, args):
     """True when xargs, parallel, watch or find runs git or a shell, which the guard cannot follow."""
     if name == "find":
-        commands = [args[i + 1] for i, a in enumerate(args[:-1]) if a in FIND_ACTIONS]
-    elif name in RUNNERS:
-        i = 0
+        starts = [i + 1 for i, a in enumerate(args) if a in FIND_ACTIONS]
+    elif name in RUNNER_OPTIONS_WITH_VALUE:
+        starts, i = [], 0
         while i < len(args) and args[i].startswith("-"):
-            i += 2 if args[i] in RUNNER_OPTIONS_WITH_VALUE else 1
-        commands = args[i:i + 1]
+            if args[i] in RUNNER_OPTIONS_WITH_VALUE[name]:
+                i += 2
+                continue
+            if args[i].startswith("--") and "=" not in args[i]:
+                starts.append(i + 2)  # An unknown long option may take the next word as its value.
+            i += 1
+        starts.append(i)
     else:
         return False
-    return any(os.path.basename(c) in SHELLS | {"git"} for c in commands)
+    commands = [strip_prefixes(args[start:])[:1] for start in starts]
+    return any(os.path.basename(c[0]) in SHELLS | {"git"} for c in commands if c)
 
 
 def check_call(directory, argv):
