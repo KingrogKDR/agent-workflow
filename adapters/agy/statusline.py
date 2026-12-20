@@ -97,20 +97,16 @@ def main():
     in_tok = cw.get("total_input_tokens") or 0
     out_tok = cw.get("total_output_tokens") or 0
     cu = cw.get("current_usage") or {}
-    cur_tok = 0
-    if isinstance(cu, dict):
-        cur_tok = (
-            (cu.get("input_tokens") or cu.get("input") or 0)
-            + (cu.get("cache_creation_input_tokens") or 0)
-            + (cu.get("cache_read_input_tokens") or 0)
-        )
+    cache_read = cu.get("cache_read_input_tokens") or 0 if isinstance(cu, dict) else 0
 
     left = f"{DIM}? for shortcuts{RESET}"
 
     right_parts = []
-    if cur_tok > 0:
-        right_parts.append(f"{DIM}ctx {fmt_tokens(cur_tok)}{RESET}")
-    right_parts.append(f"{DIM}in {fmt_tokens(in_tok)} · out {fmt_tokens(out_tok)}{RESET}")
+    if in_tok > 0:
+        right_parts.append(f"{DIM}ctx {fmt_tokens(in_tok)}{RESET}")
+    if cache_read > 0:
+        right_parts.append(f"{DIM}cache {fmt_tokens(cache_read)}{RESET}")
+    right_parts.append(f"{DIM}out {fmt_tokens(out_tok)}{RESET}")
 
     state = data.get("agent_state") or ""
     if state:
