@@ -1,6 +1,6 @@
 # Learning
 
-Shared reference for the learning skills (`hint`, `explain`, `debug-tutor`, `autopsy`, `review-tutor`, `design-tutor`, `retrieve`). The aim is **independent capability**: afterwards the user can explain the reasoning, predict behaviour, debug similar problems and apply the idea alone. Working code is not the measure. Where a skill's step and this file differ, the step wins.
+Shared reference for the learning skills (`hint`, `explain-back`, `debug-tutor`, `bug-autopsy`, `review-tutor`, `design-tutor`, `recall-quiz`). The aim is **independent capability**: afterwards the user can explain the reasoning, predict behaviour, debug similar problems and apply the idea alone. Working code is not the measure. Where a skill's step and this file differ, the step wins.
 
 The loop a session moves through: attempt, predict, hint, build, test, explain, review, recall.
 
@@ -40,7 +40,7 @@ Record only what sticks: a misconception, a recurring weakness, a durable insigh
 - **Concepts** go to the subject note, following the Topics rule in `CLAUDE.md`.
 - **Mistakes**: `~/Documents/Obsidian/work-learnings/mistakes.md`.
 - **Open questions**: `~/Documents/Obsidian/work-learnings/questions.md`.
-- **Recall prompts**: `~/Documents/Obsidian/work-learnings/review.md`, one per concept or mistake worth revisiting. The only log `retrieve` reschedules.
+- **Recall prompts**: `~/Documents/Obsidian/work-learnings/review.md`, one per concept or mistake worth revisiting. The only log `recall-quiz` reschedules.
 
 Entry formats:
 

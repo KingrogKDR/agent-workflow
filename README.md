@@ -31,33 +31,33 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 |---|---|
 | `grilling` *auto* | a plan or idea needs stress-testing, or you want to brainstorm before deciding |
 | `grill-with-docs` | the same, and the settled terms and decisions should land in a glossary and ADRs |
-| `sharpen` | a task prompt should be deeper (raw inputs, methods, proof, experiments) before starting |
-| `reframe` | you want the expert vocabulary and neighboring-field terms for a problem |
-| `how` | you want a read-only architectural walkthrough of a subsystem or ownership question |
-| `why` | you want design rationale from git commits, PRs, and ADRs rather than guessing from code |
+| `deepen-prompt` | a task prompt should be deeper (raw inputs, methods, proof, experiments) before starting |
+| `reframe-problem` | you want the expert vocabulary and neighboring-field terms for a problem |
+| `explain-architecture` | you want a read-only architectural walkthrough of a subsystem or ownership question |
+| `git-why` | you want design rationale from git commits, PRs, and ADRs rather than guessing from code |
 | `to-spec` | a conversation has settled a feature and it needs writing into `spec.md` |
 | `to-tickets` | a spec is ready to split into tracer-bullet tickets |
 | `implement` | the agent should build a ticket or spec |
 | `drive` | you want to write a ticket's core logic yourself, with the agent navigating |
 | `tdd` *auto* | a feature or fix should be built test-first |
 | `prototype` | a design question about logic or UI is cheaper to answer with throwaway code |
-| `diagnosing-bugs` *auto* | something is broken, failing or slow and the agent should find why |
+| `debug` *auto* | something is broken, failing or slow and the agent should find why |
 | `codebase-design` *auto* | you are shaping a module's interface or seam |
-| `improve-codebase-architecture` | you want a scan of a codebase for modules worth deepening |
+| `audit-architecture` | you want a scan of a codebase for modules worth deepening |
 | `domain-modeling` *auto* | terminology needs pinning down in a glossary, or a decision in an ADR |
 | `research` *auto* | a question needs answering from primary sources, in the background |
 | `blast-radius` | you want to find what a change breaks beyond grep and prove its safety fact with real code |
-| `interrogate` | you want an adversarial review where only repro-proven findings survive |
+| `adversarial-review` | you want an adversarial review where only repro-proven findings survive |
 | `code-review` *auto* | a branch, PR or work in progress needs review before it is called done |
 | `understand-pr` | you are about to approve a PR and want to understand every hunk first |
 | `pr` *auto* | a PR or MR needs its description |
-| `resolving-merge-conflicts` | a merge or rebase stopped on conflicts |
-| `verification-skill` | you want to create or maintain a repo-local `verify-<app>` skill that drives the real app |
-| `correct` | you want to audit repeat agent mistakes in a repo and fix them structurally |
+| `merge-conflicts` | a merge or rebase stopped on conflicts |
+| `app-verify` | you want to create or maintain a repo-local `verify-<app>` skill that drives the real app |
+| `harden-repo` | you want to audit repeat agent mistakes in a repo and fix them structurally |
 | `retro` | a session went badly and the environment should change so it doesn't again |
-| `ketchup` | you want a plain-word catch-up of changes and waiting decisions |
-| `unslop` | you want to scrub AI writing tells and filler from prose |
-| `typescript-best-practices` | you want TypeScript type-system and boundary checks on `.ts`/`.tsx` files |
+| `catch-up` | you want a plain-word catch-up of changes and waiting decisions |
+| `clean-prose` | you want to scrub AI writing tells and filler from prose |
+| `ts-style` | you want TypeScript type-system and boundary checks on `.ts`/`.tsx` files |
 | `writing-for-agents` *auto* | you are writing or editing a skill or `AGENTS.md` |
 
 ### Learning
@@ -69,13 +69,13 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 | `learn` | you want to learn but don't know which skill fits; it points you to one |
 | `hint` | you are stuck on a problem or building something and want the smallest hint, not the answer |
 | `debug-tutor` | your code fails and you want to find the cause yourself |
-| `autopsy` | you just fixed a non-trivial bug and want to know what would have caught it |
-| `explain` | you think you understand a concept or API and want to prove it by teaching it back |
+| `bug-autopsy` | you just fixed a non-trivial bug and want to know what would have caught it |
+| `explain-back` | you think you understand a concept or API and want to prove it by teaching it back |
 | `review-tutor` | you wrote code and want a review that makes you find the issues |
 | `design-tutor` | you are designing a feature, or want your solution challenged one constraint at a time |
-| `retrieve` | you start a session and want a short recall quiz on past material |
-| `teach` | you want to learn a topic over many sessions, from trusted sources |
-| `study` | you want to learn a codebase, a distributed system or unfamiliar code by predicting it |
+| `recall-quiz` | you start a session and want a short recall quiz on past material |
+| `teach-topic` | you want to learn a topic over many sessions, from trusted sources |
+| `study-codebase` | you want to learn a codebase, a distributed system or unfamiliar code by predicting it |
 
 ## Guard
 
@@ -114,4 +114,4 @@ ln -sf ~/Documents/agent-workflow/adapters/agy/hooks.json ~/.gemini/config/hooks
 
 ## Credits
 
-The learning skills and `LEARNING.md` are adapted from [Manware's AI Learning Toolkit](https://github.com/i-am-manware/Manware-s-AI-Learning-Toolkit). Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `resolving-merge-conflicts` and `improve-codebase-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md). `CODE-STYLE.md`'s Simplicity and Architecture rules borrow from Cursor's [thermo-nuclear code quality review](https://github.com/cursor/plugins/tree/main/thermos), and `SMELLS.md`'s numeric triggers from [oxlint](https://oxc.rs/docs/guide/usage/linter/rules)'s complexity rules. `how`, `why`, `blast-radius`, `interrogate`, `correct`, `verification-skill`, `unslop`, `sharpen`, `reframe`, `typescript-best-practices`, `ketchup`, `BENCHMARKING.md`, and several principles and skill upgrades are adapted from Lauren Tan's [pstack](https://github.com/backnotprop/pstack).
+The learning skills and `LEARNING.md` are adapted from [Manware's AI Learning Toolkit](https://github.com/i-am-manware/Manware-s-AI-Learning-Toolkit). Many of these skills are adapted from [Matt Pocock's skills](https://github.com/mattpocock/skills); `prototype`, `merge-conflicts` and `audit-architecture` come from there too, adapted to these conventions. The `pr` skill's Summary section comes from [Dex Horthy](https://github.com/dexhorthy)'s `show-me` skill in [humanlayer](https://github.com/humanlayer/humanlayer); see [`skills/pr/CREDITS.md`](skills/pr/CREDITS.md). `CODE-STYLE.md`'s Simplicity and Architecture rules borrow from Cursor's [thermo-nuclear code quality review](https://github.com/cursor/plugins/tree/main/thermos), and `SMELLS.md`'s numeric triggers from [oxlint](https://oxc.rs/docs/guide/usage/linter/rules)'s complexity rules. `explain-architecture`, `git-why`, `blast-radius`, `adversarial-review`, `harden-repo`, `app-verify`, `clean-prose`, `deepen-prompt`, `reframe-problem`, `ts-style`, `catch-up`, `BENCHMARKING.md`, and several principles and skill upgrades are adapted from Lauren Tan's [pstack](https://github.com/backnotprop/pstack).

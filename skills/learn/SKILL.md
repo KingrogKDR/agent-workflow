@@ -17,14 +17,14 @@ Match their request to one row. When two rows fit, ask one short question to cho
 |---|---|
 | solve a problem or build something, with hints | `/hint` |
 | find why their code fails | `/debug-tutor` |
-| learn from a bug they just fixed | `/autopsy` |
+| learn from a bug they just fixed | `/bug-autopsy` |
 | pick up one new concept or API through a problem that needs it | `/hint` |
-| check they understand a concept or API | `/explain` |
+| check they understand a concept or API | `/explain-back` |
 | get their code reviewed and learn from it | `/review-tutor` |
 | design a feature or stress-test a solution | `/design-tutor` |
-| warm up on past material | `/retrieve` |
-| learn a topic over many sessions, from sources | `/teach` |
-| learn a codebase, system or unfamiliar code | `/study` |
+| warm up on past material | `/recall-quiz` |
+| learn a topic over many sessions, from sources | `/teach-topic` |
+| learn a codebase, system or unfamiliar code | `/study-codebase` |
 | implement a real ticket while writing the core themselves | `/drive` |
 | understand a PR before approving it | `/understand-pr` |
 
