@@ -17,8 +17,10 @@ Run a **retrospective**: suggest improvements to the coding agent's **environmen
    - **Global AGENTS.md**, _when_ the repo's or the user's global AGENTS.md is large: steering to move into coding standards or checks.
    - **Tool economy**, _when_ the agent made an expensive tool call: calls to streamline; token-inefficient custom tooling (CLIs, MCPs).
    - **No-ops**, _when_ steering files are large: instructions that don't change the agent's behaviour.
+   - **Missed skills**, _when_ an existing skill should have fired but didn't: sharpen its `description` trigger branches rather than adding a new rule.
    - **Information access**, _when_ the agent lacked crucial information: more access, such as teed dev server logs or read-only access to third-party services.
-4. Present the candidates to the user by severity.
+4. Filter every candidate through the **6-month durability test**: keep it only if it will still hold in 6 months and measurably changes future agent behaviour. Route mechanical fixes that need code/CI work to a backlog rather than prose.
+5. Present the candidates grouped as **Accepted** (proposed edits, by severity), **Rejected** (one-line reason), and **Backlog** (mechanical/code follow-ups). Wait for user approval before editing any skill or steering file.
 
 ## Reference
 

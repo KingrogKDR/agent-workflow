@@ -36,3 +36,4 @@ A **leading word** is a pretrained concept (_lesson_, _fog of war_, _tracer bull
 - **Environment as source**: restating `package.json`, config or `--help` is a **cache**. Cache only what lookup can't find: the unwritten convention, the reason behind a choice, the gotcha.
 - **Relevance**: cut exposition and stale lines before they settle into **sediment**.
 - **No-ops**: delete any sentence that doesn't change behaviour versus the model's default; settle disputes by running the document. Delete the whole sentence, not words. A leading word too weak to beat the default (_thorough_) needs a stronger word (_relentless_).
+- **Enforce, then ablate**: before adding or keeping prose for a rule, encode it in code, types, lint, or a hook. When pruning contested prose, run a blinded ablation (with vs without the line on a real task) and drop it if behaviour does not move.

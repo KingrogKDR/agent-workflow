@@ -44,7 +44,7 @@ Show the ranked list to the user before testing; they may re-rank it or rule som
 
 Each probe tests one Phase 3 prediction; change one variable at a time. Prefer a debugger or REPL where the environment supports one, then targeted logs at the boundaries that distinguish hypotheses; never log everything and grep. Tag every debug log with a unique prefix, such as `[DEBUG-a4f2]`.
 
-**Performance regressions**: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second.
+**Performance regressions**: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second. Vet every reported or decision-making number against [`BENCHMARKING.md`](BENCHMARKING.md).
 
 ## 5. Fix and regression test
 

@@ -44,3 +44,11 @@ Issue both calls together, in the foreground, each on `model: "sonnet"`. Give ea
 ## 5. Aggregate
 
 Present the reports under `## Standards` and `## Spec`, verbatim or lightly cleaned. Keep the axes separate, so neither masks the other: never merge or rerank findings across them. End with one line: the findings count per axis and the worst issue within each axis, naming no single winner across axes.
+
+## Optional: comment & suppression pass
+
+When the diff adds workaround comments or lint/type suppressions (`eslint-disable`, `@ts-expect-error`, `//nolint`, `# type: ignore`), or when the user asks for a comment pass, run an extra read-only sub-agent over the diff:
+
+- Only keep: legal/license headers, public contract doc comments, issue/RFC links for constraints code cannot express, and verified external/dependency gotchas.
+- Flag every correctness/safety suppression or workaround comment in our own code as **`MUST KILL`** (naming the symbol to rename, type, or reshape instead of commenting).
+- Quote any unverifiable external claim verbatim under **`REVIEW`** with the rule it claims.

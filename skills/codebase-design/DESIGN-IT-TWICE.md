@@ -10,7 +10,9 @@ Write the user a short explanation of the candidate's problem space:
 - its dependencies and their categories ([DEEPENING.md](DEEPENING.md));
 - a rough code sketch that makes the constraints concrete, not a proposal.
 
-Show it, then go straight to step 2: the user reads while the sub-agents work.
+Also write a **rubric** of 3–6 gradeable criteria (e.g. caller knowledge required, failure-mode clarity, seam testability) and keep it **hidden** from the sub-agents so they design naturally while you grade objectively.
+
+Show the problem framing, then go straight to step 2: the user reads while the sub-agents work.
 
 ## 2. Spawn sub-agents
 
@@ -29,6 +31,12 @@ Each returns:
 4. Dependency strategy and adapters.
 5. Trade-offs: where leverage is high, where it's thin.
 
-## 3. Present and compare
+## 3. Grade, graft, and recommend
 
-Present the designs one at a time, then compare them in prose by **depth**, **locality** and **seam placement**. Close with an opinionated recommendation: the strongest design and why, or a hybrid when elements combine well.
+Grade every design against the hidden rubric. For high-stakes interfaces where an independent model family is available, optionally run a blind judge sub-agent scoring candidates by label (`A`, `B`, `C`) in parallel while you read them.
+
+Read the spread:
+- **Convergence** across radically constrained candidates signals consensus.
+- **Wild divergence** signals an under-specified framing — tighten the constraints before picking.
+
+Present the designs one at a time, then compare them in prose by **depth**, **locality**, **seam placement**, and the rubric. Close with an opinionated recommendation: pick one base design and **graft** 1–2 concrete strengths from losing designs by hand (never merge mechanically).
