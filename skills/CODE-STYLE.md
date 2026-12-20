@@ -50,7 +50,7 @@ Validate only at trust boundaries: user input, external APIs, files, the network
 
 Handle or propagate every error; none is swallowed. Each boundary an error crosses adds context: what failed and with which input (`load invoice 4711: read config.yaml: permission denied`). Expected failures at trust boundaries (timeouts, bad input, missing files) are handled there; everything else propagates.
 
-A multi-step update leaves a valid state when any step fails: make it atomic (a transaction, write-then-rename) or order it so every intermediate state is valid.
+A multi-step update leaves a valid state when any step fails: make it atomic (a transaction, write-then-rename) or order it so every intermediate state is valid. Make rerunnable operations idempotent: derive each step from current state, make partial leftovers recognizable as stale, and test running twice and crashing mid-way.
 
 ## Observability
 
@@ -77,7 +77,7 @@ Build for the need the spec has today; the next need arrives with its own change
 - a layer, wrapper or helper that only passes calls on;
 - a design pattern (factory, strategy, builder) where a plain function or value does the job.
 
-Before adding code, look for **code judo**: a restructuring that keeps behaviour and makes branches, helpers, modes or layers disappear. Prefer it to the addition.
+Before adding code, look for **code judo**: a restructuring that keeps behaviour and makes branches, helpers, modes or layers disappear. Prefer it to the addition. When replacing an internal interface with no external compatibility contract, migrate all callers and delete the old interface and its pre-refactor tests in the same wave.
 
 ## Architecture
 
@@ -103,6 +103,8 @@ Add a third-party package only when the standard library or about 50 lines of yo
 A test defines a behaviour of the feature being built, and is written only where that behaviour is definitive and must not regress: a public contract or wire format, a data migration, money, security, a behaviour that is hard to revoke once shipped, a fixed bug, and non-trivial logic whose branching a reader cannot verify by eye (a parser, a state machine, a calculation, concurrency).
 
 Code that only wires things together, trivial code, and the behaviour of third-party libraries, frameworks and the standard library get no tests: those dependencies are already widely tested.
+
+Test behaviour, not implementation: pass the two-imagined-edits check (breaking the behaviour fails the test; refactoring internals keeps it green). Assert error types or codes rather than message prose, and pair every "never happens" test with a "does happen" test that proves the trigger path is live.
 
 ## Test harnesses
 
