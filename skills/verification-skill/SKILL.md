@@ -4,7 +4,7 @@ description: "Create or maintain a repo-local verify-<app> skill that drives the
 disable-model-invocation: true
 ---
 
-Create or maintain a repo-local `<skills>/verify-<app>/` skill (`.claude/skills/` or `.agents/skills/`, matching the repo) that drives the real app like a user and captures proof. Complements `.claude/checks.sh` (static checks and unit tests).
+Create or maintain `<skills>/verify-<app>/` (`.claude/skills/` or `.agents/skills/`, matching the repo) to drive the real app like a user and capture proof. Complements `.claude/checks.sh`.
 
 Ask whether to **Create** or **Maintain** if unclear; if `verify-*/` already exists, default to **Maintain**.
 
@@ -19,7 +19,7 @@ Ask whether to **Create** or **Maintain** if unclear; if `verify-*/` already exi
    - **Cleanup**: kill only processes you started; clean scratch state without deleting evidence.
    - **Helpers**: every shipped script is executable and its invocation is shown.
 3. **Seed the feature map** in `<skills>/verify-<app>/features/` (top 3–5 user-facing features) following [`FEATURE-MAP.md`](FEATURE-MAP.md).
-4. **Prove it end-to-end once**: run launch → doctor → drive one mapped feature → capture evidence → cleanup, and verify the evidence still exists after cleanup. Always run cleanup on failed attempts. List any stand-in setup steps that remain unverified on the real target.
+4. **Prove it end-to-end once**: launch → doctor → drive one mapped feature → capture evidence → cleanup, then confirm evidence survives. Run cleanup on failed attempts too. List any stand-in setup steps unverified on the real target.
 
 ## Maintain mode
 
