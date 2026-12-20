@@ -1,8 +1,7 @@
 ---
 name: ts-style
-description: "TypeScript type-system, boundary, and runtime best practices for .ts and .tsx files."
+description: "TypeScript type-system, boundary, and runtime best practices; use when reading or editing .ts or .tsx files."
 paths: ["**/*.ts", "**/*.tsx"]
-disable-model-invocation: true
 ---
 
 Follow [`../CODE-STYLE.md`](../CODE-STYLE.md) plus these TypeScript rules:

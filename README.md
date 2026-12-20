@@ -57,7 +57,7 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `retro` | a session went badly and the environment should change so it doesn't again |
 | `catch-up` | you want a plain-word catch-up of changes and waiting decisions |
 | `clean-prose` | you want to scrub AI writing tells and filler from prose |
-| `ts-style` | you want TypeScript type-system and boundary checks on `.ts`/`.tsx` files |
+| `ts-style` *auto* | you want TypeScript type-system and boundary checks on `.ts`/`.tsx` files |
 | `writing-for-agents` *auto* | you are writing or editing a skill or `AGENTS.md` |
 
 ### Learning
