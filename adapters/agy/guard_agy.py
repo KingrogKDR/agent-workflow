@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Antigravity PreToolUse adapter for ~/.claude/hooks/guard.py."""
+"""Antigravity PreToolUse adapter for hooks/guard.py."""
 import json
 import os
 import subprocess
 import sys
 
-GUARD_PATH = os.path.expanduser("~/.claude/hooks/guard.py")
+GUARD_PATH = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", "guard.py")
+)
 
 
 def translate_tool_call(tool_call):
@@ -33,8 +35,7 @@ def translate_tool_call(tool_call):
     return name, args
 
 
-def main():
-    payload = json.load(sys.stdin)
+def evaluate(payload):
     tool_name, tool_input = translate_tool_call(payload.get("toolCall") or {})
     claude_payload = {
         "tool_name": tool_name,
@@ -47,24 +48,35 @@ def main():
         capture_output=True,
         text=True,
     )
+    if result.returncode != 0:
+        raise RuntimeError(f"guard exited {result.returncode}: {result.stderr.strip()}")
     out = result.stdout.strip()
     if not out:
-        print("{}")
-        return
+        return {}
     hook_out = json.loads(out).get("hookSpecificOutput") or {}
     if "permissionDecision" in hook_out:
-        print(json.dumps({
+        return {
             "decision": hook_out["permissionDecision"],
             "reason": hook_out.get("permissionDecisionReason", ""),
-        }))
-        return
+        }
     if "additionalContext" in hook_out:
-        print(json.dumps({
+        # Antigravity PreToolUse has no non-blocking context field, so notes surface via ask.
+        return {
             "decision": "ask",
             "reason": hook_out["additionalContext"],
+        }
+    return {}
+
+
+def main():
+    try:
+        print(json.dumps(evaluate(json.load(sys.stdin))))
+    except Exception as error:
+        # User PreToolUse hooks fail open on error in Antigravity, so catch and ask explicitly.
+        print(json.dumps({
+            "decision": "ask",
+            "reason": f"The guard adapter crashed ({type(error).__name__}: {error}), so it could not check this: approve only if it is safe.",
         }))
-        return
-    print("{}")
 
 
 if __name__ == "__main__":
