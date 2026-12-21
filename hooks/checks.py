@@ -232,10 +232,6 @@ def review_completion(replied_to, request, actions, final):
     return json.loads(reply[reply.index("{"):reply.rindex("}") + 1])["gaps"]
 
 
-def completion_gaps(transcript_path):
-    return review_completion(*turn_summary(transcript_path))
-
-
 def snapshot(payload):
     repo = git_root(payload["cwd"])
     if repo:
@@ -270,7 +266,7 @@ def check_stop(payload):
         roots = {project_root(p, repo) for p in changed_paths(repo, state["head"])} - {None}
         problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
     if not problems:
-        problems = ["Not finished: " + gap for gap in completion_gaps(payload["transcript_path"])]
+        problems = ["Not finished: " + gap for gap in review_completion(*turn_summary(payload["transcript_path"]))]
     if problems and state["blocks"] < MAX_STOP_BLOCKS:
         state["blocks"] += 1
         save_state(payload["session_id"], state)

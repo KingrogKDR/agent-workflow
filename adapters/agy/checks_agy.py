@@ -9,6 +9,7 @@ import sys
 CHECKS_PATH = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", "checks.py")
 )
+TOOL_TARGET_LIMIT = 200
 
 
 def load_checks_module():
@@ -21,7 +22,7 @@ def load_checks_module():
 def describe_tool_call(call):
     args = call.get("args") or {}
     target = args.get("Path") or args.get("CommandLine") or args.get("Pattern") or ""
-    return f"{call.get('name', '')}: {str(target)[:200]}"
+    return f"{call.get('name', '')}: {str(target)[:TOOL_TARGET_LIMIT]}"
 
 
 def turn_summary(transcript_path, limits):
@@ -111,9 +112,8 @@ def run_stop(payload):
     else:
         roots = {checks.project_root(p, repo) for p in checks.changed_paths(repo, state.get("head"))} - {None}
         problems = [r for root in sorted(roots) for r in checks.failures(checks.stop_commands(root), root)]
-    transcript_path = payload.get("transcriptPath")
-    if not problems and transcript_path and os.path.exists(transcript_path):
-        summary = turn_summary(transcript_path, checks.REVIEW_LIMITS)
+    if not problems:
+        summary = turn_summary(payload["transcriptPath"], checks.REVIEW_LIMITS)
         if summary:
             problems = ["Not finished: " + gap for gap in checks.review_completion(*summary)]
     if problems and state.get("blocks", 0) < checks.MAX_STOP_BLOCKS:

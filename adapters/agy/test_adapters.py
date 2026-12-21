@@ -147,6 +147,8 @@ class ChecksAgyTest(unittest.TestCase):
                 handle.write(json.dumps({"type": "PLANNER_RESPONSE", "content": "done"}) + "\n")
 
             checks.snapshot({"session_id": session_id, "cwd": repo})
+            state_file = checks.state_path(session_id)
+            self.addCleanup(lambda: os.path.exists(state_file) and os.unlink(state_file))
             with open(os.path.join(repo, "notes.txt"), "w") as handle:
                 handle.write("changed\n")
 
@@ -167,10 +169,6 @@ class ChecksAgyTest(unittest.TestCase):
                     {"conversationId": session_id, "transcriptPath": transcript_path, "continuationActive": True}
                 )
             self.assertEqual(json.loads(buf.getvalue()), {})
-
-            state_file = checks.state_path(session_id)
-            if os.path.exists(state_file):
-                os.unlink(state_file)
 
 
 if __name__ == "__main__":
