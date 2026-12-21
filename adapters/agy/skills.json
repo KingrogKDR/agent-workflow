@@ -1,0 +1,8 @@
+{
+  "entries": [
+    {
+      "path": "/home/kingrog/Documents/agent-workflow/skills",
+      "exclude": [".trash", "synced"]
+    }
+  ]
+}

@@ -10,9 +10,11 @@ adapters/
 │   └── settings.json  # Claude Code settings: hooks, statusLine and permission rules
 └── agy/
     ├── rules.md       # Antigravity overrides: Claude→Gemini fallback, tool/subagent mappings
+    ├── skills.json    # Antigravity global skill discovery config (excludes .trash, synced)
     ├── hooks.json     # Antigravity hook config (PreToolUse, PreInvocation, PostToolUse, Stop)
     ├── guard_agy.py   # PreToolUse adapter delegating to hooks/guard.py
     ├── checks_agy.py  # PreInvocation/PostToolUse/Stop adapter delegating to hooks/checks.py
+    ├── test_adapters.py
     └── statusline.py  # Antigravity status bar script (ctx, cache, out, state, model, quota)
 skills/                # one folder per skill; see Skills below
 ├── CODE-STYLE.md      # coding standard every code-writing skill follows
@@ -105,8 +107,10 @@ ln -sf ~/Documents/agent-workflow/adapters/claude/settings.json ~/.claude/settin
 ln -sf ~/Documents/agent-workflow/hooks ~/.claude/hooks
 
 # Antigravity
+mkdir -p ~/.gemini/config/rules
 ln -sf ~/Documents/agent-workflow/AGENTS.md ~/.gemini/config/AGENTS.md
-ln -sf ~/Documents/agent-workflow/adapters/agy/rules.md ~/.gemini/config/GEMINI.md
+ln -sf ~/Documents/agent-workflow/adapters/agy/rules.md ~/.gemini/config/rules/agy-overrides.md
+ln -sf ~/Documents/agent-workflow/adapters/agy/skills.json ~/.gemini/config/skills.json
 ln -sf ~/Documents/agent-workflow/adapters/agy/hooks.json ~/.gemini/config/hooks.json
 ```
 

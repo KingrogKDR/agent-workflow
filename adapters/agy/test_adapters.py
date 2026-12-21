@@ -1,0 +1,177 @@
+"""Tests for the Antigravity hook adapters (guard_agy.py and checks_agy.py)."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ADAPTER_DIR = os.path.dirname(os.path.abspath(__file__))
+GUARD_AGY = os.path.join(ADAPTER_DIR, "guard_agy.py")
+
+
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+checks_agy = load_module("checks_agy", os.path.join(ADAPTER_DIR, "checks_agy.py"))
+
+
+def run_guard_agy(raw_input):
+    result = subprocess.run(
+        [sys.executable, GUARD_AGY],
+        input=raw_input if isinstance(raw_input, str) else json.dumps(raw_input),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def make_repo(path):
+    os.makedirs(path)
+    subprocess.run(["git", "init", "-q", "-b", "main", path], check=True)
+    subprocess.run(["git", "-C", path, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+
+
+class GuardAgyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cache = os.path.expanduser("~/.cache")  # Outside /tmp so data-loss and shortcut rules apply.
+        os.makedirs(cache, exist_ok=True)
+        cls.tmp = tempfile.TemporaryDirectory(dir=cache)
+        cls.repo = os.path.join(cls.tmp.name, "repo")
+        make_repo(cls.repo)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_run_command_decisions(self):
+        self.assertEqual(
+            run_guard_agy({"toolCall": {"name": "run_command", "args": {"CommandLine": "git status"}}, "cwd": self.repo}),
+            {},
+        )
+        ask = run_guard_agy({"toolCall": {"name": "run_command", "args": {"CommandLine": "git push"}}, "cwd": self.repo})
+        self.assertEqual(ask.get("decision"), "ask")
+        deny = run_guard_agy(
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": "git reset --hard"}}, "cwd": self.repo}
+        )
+        self.assertEqual(deny.get("decision"), "deny")
+
+    def test_file_tools_and_notes(self):
+        secret = run_guard_agy({
+            "toolCall": {"name": "read_file", "args": {"Path": os.path.expanduser("~/.ssh/id_ed25519")}},
+            "cwd": self.repo,
+        })
+        self.assertEqual(secret.get("decision"), "ask")
+
+        single_edit = run_guard_agy({
+            "toolCall": {
+                "name": "edit_file",
+                "args": {"Path": os.path.join(self.repo, "a.go"), "Target": "x", "Replacement": "// TODO fix"},
+            },
+            "cwd": self.repo,
+        })
+        self.assertEqual(single_edit.get("decision"), "ask")
+        self.assertIn("possible shortcut", single_edit.get("reason", ""))
+
+        multi_edit = run_guard_agy({
+            "toolCall": {
+                "name": "edit_file",
+                "args": {
+                    "Path": os.path.join(self.repo, "a.ts"),
+                    "Edits": [{"Target": "let x", "Replacement": "let x: any"}],
+                },
+            },
+            "cwd": self.repo,
+        })
+        self.assertEqual(multi_edit.get("decision"), "ask")
+        self.assertIn("suppression", multi_edit.get("reason", ""))
+
+    def test_adapter_crash_fails_closed(self):
+        out = run_guard_agy("not json")
+        self.assertEqual(out.get("decision"), "ask")
+        self.assertIn("crashed", out.get("reason", ""))
+
+
+class ChecksAgyTest(unittest.TestCase):
+    def test_turn_summary_parses_latest_explicit_user_turn(self):
+        entries = [
+            {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "first request"},
+            {"type": "PLANNER_RESPONSE", "content": "first reply"},
+            {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "second request"},
+            {
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [
+                    {"name": "edit_file", "args": {"Path": "/repo/app.py"}},
+                    {"name": "run_command", "args": {"CommandLine": "pytest"}},
+                ],
+            },
+            {"type": "GENERIC", "content": "tool output"},
+            {"type": "PLANNER_RESPONSE", "content": "all done"},
+        ]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
+            for entry in entries:
+                handle.write(json.dumps(entry) + "\n")
+            transcript_path = handle.name
+        try:
+            replied_to, request, actions, final = checks_agy.turn_summary(
+                transcript_path, {"request": 6000, "actions": 80, "final": 4000}
+            )
+        finally:
+            os.unlink(transcript_path)
+
+        self.assertEqual(replied_to, "first reply")
+        self.assertEqual(request, "second request")
+        self.assertIn("edit_file: /repo/app.py", actions)
+        self.assertIn("run_command: pytest", actions)
+        self.assertEqual(final, "all done")
+
+    def test_run_stop_runs_completion_review_when_repo_checks_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "repo")
+            make_repo(repo)
+            checks = checks_agy.load_checks_module()
+            session_id = f"test-agy-stop-{os.getpid()}"
+            transcript_path = os.path.join(tmp, "transcript.jsonl")
+            with open(transcript_path, "w") as handle:
+                handle.write(json.dumps({"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "add feature"}) + "\n")
+                handle.write(json.dumps({"type": "PLANNER_RESPONSE", "content": "done"}) + "\n")
+
+            checks.snapshot({"session_id": session_id, "cwd": repo})
+            with open(os.path.join(repo, "notes.txt"), "w") as handle:
+                handle.write("changed\n")
+
+            buf = io.StringIO()
+            with mock.patch.object(checks_agy, "load_checks_module", return_value=checks):
+                with mock.patch.object(checks, "review_completion", return_value=["forgot tests"]) as review:
+                    with contextlib.redirect_stdout(buf):
+                        checks_agy.run_stop({"conversationId": session_id, "transcriptPath": transcript_path})
+            out = json.loads(buf.getvalue())
+            self.assertEqual(out.get("decision"), "continue")
+            self.assertIn("forgot tests", out.get("reason", ""))
+            review.assert_called_once()
+
+            # Second stop with continuationActive must not re-block.
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                checks_agy.run_stop(
+                    {"conversationId": session_id, "transcriptPath": transcript_path, "continuationActive": True}
+                )
+            self.assertEqual(json.loads(buf.getvalue()), {})
+
+            state_file = checks.state_path(session_id)
+            if os.path.exists(state_file):
+                os.unlink(state_file)
+
+
+if __name__ == "__main__":
+    unittest.main()
