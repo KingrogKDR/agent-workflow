@@ -218,8 +218,7 @@ def turn_summary(transcript_path):
     )
 
 
-def completion_gaps(transcript_path):
-    replied_to, request, actions, final = turn_summary(transcript_path)
+def review_completion(replied_to, request, actions, final):
     prompt = REVIEW_PROMPT.format(replied_to=replied_to, request=request, actions=actions, final=final)
     # Hooks stay off in the reviewer, or its own Stop would run this check again.
     result = subprocess.run(
@@ -231,6 +230,10 @@ def completion_gaps(transcript_path):
     if result.returncode != 0 or "{" not in reply:
         raise RuntimeError(f"completion review failed (exit {result.returncode}): {result.stderr.strip()[-500:]}")
     return json.loads(reply[reply.index("{"):reply.rindex("}") + 1])["gaps"]
+
+
+def completion_gaps(transcript_path):
+    return review_completion(*turn_summary(transcript_path))
 
 
 def snapshot(payload):
@@ -280,4 +283,6 @@ def check_stop(payload):
 
 
 MODES = {"snapshot": snapshot, "file": check_file, "stop": check_stop}
-MODES[sys.argv[1]](json.load(sys.stdin))
+
+if __name__ == "__main__":
+    MODES[sys.argv[1]](json.load(sys.stdin))
