@@ -1,3 +1,8 @@
+---
+trigger: always_on
+description: "Antigravity model, subagent, and tool overrides for shared AGENTS.md and skills."
+---
+
 # Antigravity Overrides
 
 ## Model Mapping
