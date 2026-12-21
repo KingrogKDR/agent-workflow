@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -148,7 +149,7 @@ class ChecksAgyTest(unittest.TestCase):
 
             checks.snapshot({"session_id": session_id, "cwd": repo})
             state_file = checks.state_path(session_id)
-            self.addCleanup(lambda: os.path.exists(state_file) and os.unlink(state_file))
+            self.addCleanup(pathlib.Path(state_file).unlink, missing_ok=True)
             with open(os.path.join(repo, "notes.txt"), "w") as handle:
                 handle.write("changed\n")
 

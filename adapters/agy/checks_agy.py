@@ -9,7 +9,7 @@ import sys
 CHECKS_PATH = os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hooks", "checks.py")
 )
-TOOL_TARGET_LIMIT = 200
+TOOL_TARGET_LIMIT = 200  # characters
 
 
 def load_checks_module():
