@@ -9,6 +9,12 @@ const SNAPSHOT_TIMEOUT_MS = 30_000
 const FILE_CHECKS_TIMEOUT_MS = 120_000
 const STOP_CHECKS_TIMEOUT_MS = 1_800_000
 const TOOL_TARGET_LIMIT = 200
+// Mirrors REVIEW_LIMITS in hooks/checks.py, which truncates the turn summary the reviewer reads.
+const REVIEW_REQUEST_LIMIT = 6000
+const REVIEW_ACTIONS_LIMIT = 80
+const REVIEW_FINAL_LIMIT = 4000
+// Tools with no file, shell or network effect the guard must judge; anything else untranslated asks.
+const READ_ONLY_TOOLS = new Set(["glob", "webfetch", "websearch", "skill", "question", "todowrite", "task", "subagent"])
 
 const pluginDirectory = realpathSync(import.meta.dir)
 const hooksDirectory = join(pluginDirectory, "..", "..", "..", "hooks")
@@ -214,12 +220,11 @@ function turnSummary(messages: unknown): TurnSummary | undefined {
     }
   }
   const request = messageText(records[turnStart])
-  const limits = { request: 6000, actions: 80, final: 4000 }
   return {
-    repliedTo: repliedTo.slice(-limits.request),
-    request: request.slice(-limits.request),
-    actions: actions.slice(-limits.actions).join("\n") || "(none)",
-    final: final.slice(-limits.final),
+    repliedTo: repliedTo.slice(-REVIEW_REQUEST_LIMIT),
+    request: request.slice(-REVIEW_REQUEST_LIMIT),
+    actions: actions.slice(-REVIEW_ACTIONS_LIMIT).join("\n") || "(none)",
+    final: final.slice(-REVIEW_FINAL_LIMIT),
   }
 }
 
@@ -228,17 +233,37 @@ export default Plugin.define({
   async setup(ctx) {
     const directory = ctx.location.directory
     const notes = new Map<string, string[]>()
+    const finalSent = new Set<string>()
 
     await ctx.permission.hook("evaluate", (event) => {
       if (event.action !== GUARD_ACTION) return
-      event.effect = "ask"
+      if (event.effect === "allow") event.effect = "ask"
       const reason = event.metadata?.reason
       event.message = typeof reason === "string" && reason ? reason : "The guard asks before this runs."
     })
 
     await ctx.tool.hook("execute.before", async (event) => {
+      const ask = async (resource: string, reason: string) => {
+        await ctx.permission.assert({
+          sessionID: event.sessionID,
+          agent: event.agent,
+          source: { type: "tool", messageID: event.messageID, id: event.id },
+          action: GUARD_ACTION,
+          resources: [resource],
+          metadata: { reason },
+        })
+      }
       const call = translateToolCall(directory, event.tool, event.input)
-      if (!call) return
+      if (!call) {
+        if (!event.codemode && READ_ONLY_TOOLS.has(event.tool)) return
+        await ask(
+          event.tool,
+          event.codemode
+            ? "Code-mode execution can run shell commands the guard cannot check: approve only if it is safe."
+            : `The guard cannot check the ${event.tool} tool: approve only if it is safe.`,
+        )
+        return
+      }
       const cwd = event.tool === "shell" && isRecord(event.input) && stringField(event.input, "workdir")
         ? absolutePath(directory, stringField(event.input, "workdir"))
         : directory
@@ -250,16 +275,7 @@ export default Plugin.define({
         return
       }
       if (outcome.decision === "deny") throw new Error(outcome.reason)
-      if (outcome.decision === "ask") {
-        await ctx.permission.assert({
-          sessionID: event.sessionID,
-          agent: event.agent,
-          source: { type: "tool", messageID: event.messageID, id: event.id },
-          action: GUARD_ACTION,
-          resources: [call.resource],
-          metadata: { reason: outcome.reason },
-        })
-      }
+      if (outcome.decision === "ask") await ask(call.resource, outcome.reason)
     })
 
     await ctx.tool.hook("execute.after", async (event) => {
@@ -274,7 +290,13 @@ export default Plugin.define({
         FILE_CHECKS_TIMEOUT_MS,
       )
       if (result.timedOut) {
+        console.error("agent-workflow file checks timed out")
         appendToResult(event.result, `Checks on the edited file timed out after ${FILE_CHECKS_TIMEOUT_MS}ms.`)
+        return
+      }
+      if (result.failed) {
+        console.error(`agent-workflow file checks failed: ${result.stderr.trim()}`)
+        appendToResult(event.result, "Checks on the edited file could not run; see the server log.")
         return
       }
       const stdout = result.stdout.trim()
@@ -283,6 +305,8 @@ export default Plugin.define({
       try {
         parsed = JSON.parse(stdout)
       } catch {
+        console.error("agent-workflow file checks: unreadable output")
+        appendToResult(event.result, "Checks on the edited file produced unreadable output; see the server log.")
         return
       }
       if (!isRecord(parsed) || parsed.decision !== "block") return
@@ -291,12 +315,18 @@ export default Plugin.define({
     })
 
     await ctx.session.hook("prompt", async (event) => {
-      await runPython(
+      finalSent.delete(String(event.sessionID))
+      const result = await runPython(
         checksPath,
         ["snapshot"],
         JSON.stringify({ session_id: String(event.sessionID), cwd: directory }),
         SNAPSHOT_TIMEOUT_MS,
       )
+      if (result.timedOut || result.failed) {
+        console.error(
+          `agent-workflow snapshot ${result.timedOut ? "timed out" : `failed: ${result.stderr.trim()}`}; stop checks will not run this turn`,
+        )
+      }
     })
 
     await ctx.session.hook("experimental.step", (event) => {
@@ -340,7 +370,10 @@ export default Plugin.define({
       }
       if (!isRecord(parsed)) return
       const reason = typeof parsed.reason === "string" ? parsed.reason : ""
-      if ((parsed.decision === "continue" || parsed.decision === "final") && reason) {
+      if (parsed.decision === "continue" && reason) {
+        await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
+      } else if (parsed.decision === "final" && reason && !finalSent.has(String(event.sessionID))) {
+        finalSent.add(String(event.sessionID))
         await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
       }
     })
