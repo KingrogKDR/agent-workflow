@@ -8,14 +8,19 @@ hooks/                 # shared hook logic: guard.py (the safety net, see Guard)
 adapters/
 ├── claude/
 │   └── settings.json  # Claude Code settings: hooks, statusLine and permission rules
-└── agy/
-    ├── rules.md       # Antigravity overrides: Claude→Gemini fallback, tool/subagent mappings
-    ├── skills.json    # Antigravity global skill discovery config (excludes .trash, synced)
-    ├── hooks.json     # Antigravity hook config (PreToolUse, PreInvocation, PostToolUse, Stop)
-    ├── guard_agy.py   # PreToolUse adapter delegating to hooks/guard.py
-    ├── checks_agy.py  # PreInvocation/PostToolUse/Stop adapter delegating to hooks/checks.py
-    ├── test_adapters.py
-    └── statusline.py  # Antigravity status bar script (ctx, cache, out, state, model, quota)
+├── agy/
+│   ├── rules.md       # Antigravity overrides: Claude→Gemini fallback, tool/subagent mappings
+│   ├── skills.json    # Antigravity global skill discovery config (excludes .trash, synced)
+│   ├── hooks.json     # Antigravity hook config (PreToolUse, PreInvocation, PostToolUse, Stop)
+│   ├── guard_agy.py   # PreToolUse adapter delegating to hooks/guard.py
+│   ├── checks_agy.py  # PreInvocation/PostToolUse/Stop adapter delegating to hooks/checks.py
+│   ├── test_adapters.py
+│   └── statusline.py  # Antigravity status bar script (ctx, cache, out, state, model, quota)
+└── opencode/
+    ├── plugin/
+    │   └── index.ts       # OpenCode plugin: guard (deny/ask/note), per-file checks, stop checks
+    ├── checks_opencode.py # Stop adapter delegating to hooks/checks.py
+    └── test_opencode.py
 skills/                # one folder per skill; see Skills below
 ├── CODE-STYLE.md      # coding standard every code-writing skill follows
 ├── SUBAGENT-BRIEF.md  # kickoff contract every subagent brief includes
@@ -93,6 +98,8 @@ A guard crash asks rather than letting the command through. Edits under `/tmp`, 
 
 `hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most once, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
 
+The OpenCode plugin (`adapters/opencode/`) runs the same guard and checks: deny throws before the tool runs, ask goes through the `agent-workflow.guard` permission, guard notes are delivered before the next model step, per-file failures are appended to the edit result, and stop problems are sent back as a synthetic message. `python3 adapters/opencode/test_opencode.py` tests the stop adapter.
+
 ## Install
 
 Clone the repo and point `~/.claude` and `~/.gemini/config` at it, so edits made by you or an agent are tracked here:
@@ -105,6 +112,10 @@ ln -sf ~/Documents/agent-workflow/skills ~/.claude/skills
 ln -sf ~/Documents/agent-workflow/AGENTS.md ~/.claude/CLAUDE.md
 ln -sf ~/Documents/agent-workflow/adapters/claude/settings.json ~/.claude/settings.json
 ln -sf ~/Documents/agent-workflow/hooks ~/.claude/hooks
+
+# OpenCode
+mkdir -p ~/.config/opencode/plugins
+ln -sf ~/Documents/agent-workflow/adapters/opencode/plugin ~/.config/opencode/plugins/agent-workflow
 
 # Antigravity
 mkdir -p ~/.gemini/config/rules
