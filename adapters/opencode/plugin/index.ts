@@ -1,7 +1,16 @@
 import { Plugin } from "@opencode/plugin"
 import { spawn } from "node:child_process"
-import { realpathSync } from "node:fs"
-import { isAbsolute, join } from "node:path"
+import { realpathSync, rmSync } from "node:fs"
+import { join } from "node:path"
+import {
+  absolutePath,
+  isRecord,
+  routeToolCall,
+  stringField,
+  summarizeInput,
+  translateToolCall,
+  type TranslatedToolCall,
+} from "./translate.ts"
 
 const GUARD_ACTION = "agent-workflow.guard"
 const GUARD_TIMEOUT_MS = 10_000
@@ -13,8 +22,8 @@ const TOOL_TARGET_LIMIT = 200
 const REVIEW_REQUEST_LIMIT = 6000
 const REVIEW_ACTIONS_LIMIT = 80
 const REVIEW_FINAL_LIMIT = 4000
-// Tools with no file, shell or network effect the guard must judge; anything else untranslated asks.
-const READ_ONLY_TOOLS = new Set(["glob", "webfetch", "websearch", "skill", "question", "todowrite", "task", "subagent"])
+// Mirrors STATE_DIR in hooks/checks.py, where per-session stop-check state lives.
+const CHECKS_STATE_DIR = "/tmp/claude-checks"
 
 const pluginDirectory = realpathSync(import.meta.dir)
 const hooksDirectory = join(pluginDirectory, "..", "..", "..", "hooks")
@@ -57,78 +66,6 @@ function runPython(script: string, args: string[], input: string, timeoutMs: num
     child.on("close", (code) => finish({ stdout, stderr, timedOut: false, failed: code !== 0 }))
     child.stdin.end(input)
   })
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-function stringField(record: Record<string, unknown>, key: string): string {
-  const value = record[key]
-  return typeof value === "string" ? value : ""
-}
-
-function absolutePath(directory: string, path: string): string {
-  return isAbsolute(path) ? path : join(directory, path)
-}
-
-interface TranslatedToolCall {
-  toolName: string
-  toolInput: Record<string, unknown>
-  resource: string
-}
-
-function translateToolCall(
-  directory: string,
-  tool: string,
-  input: unknown,
-): TranslatedToolCall | undefined {
-  if (!isRecord(input)) return undefined
-  if (tool === "shell") {
-    const command = stringField(input, "command")
-    const workdir = stringField(input, "workdir")
-    return {
-      toolName: "Bash",
-      toolInput: { command },
-      resource: command,
-    }
-  }
-  if (tool === "read") {
-    const path = absolutePath(directory, stringField(input, "path"))
-    return { toolName: "Read", toolInput: { file_path: path }, resource: path }
-  }
-  if (tool === "edit") {
-    const path = absolutePath(directory, stringField(input, "path"))
-    return {
-      toolName: "Edit",
-      toolInput: {
-        file_path: path,
-        old_string: stringField(input, "oldString"),
-        new_string: stringField(input, "newString"),
-      },
-      resource: path,
-    }
-  }
-  if (tool === "write") {
-    const path = absolutePath(directory, stringField(input, "path"))
-    return {
-      toolName: "Write",
-      toolInput: { file_path: path, content: stringField(input, "content") },
-      resource: path,
-    }
-  }
-  if (tool === "grep") {
-    const path = stringField(input, "path")
-    const toolInput: Record<string, unknown> = {
-      pattern: stringField(input, "pattern"),
-      path: path ? absolutePath(directory, path) : directory,
-    }
-    const glob = stringField(input, "glob")
-    if (glob) toolInput.glob = glob
-    const resource = `${stringField(input, "pattern")}:${toolInput.path}`
-    return { toolName: "Grep", toolInput, resource }
-  }
-  return undefined
 }
 
 interface GuardDecision {
@@ -254,16 +191,18 @@ export default Plugin.define({
         })
       }
       const call = translateToolCall(directory, event.tool, event.input)
-      if (!call) {
-        if (!event.codemode && READ_ONLY_TOOLS.has(event.tool)) return
+      const route = routeToolCall(event.tool, event.codemode, call !== undefined)
+      if (route === "allow") return
+      if (route === "ask") {
         await ask(
-          event.tool,
+          `${event.tool}: ${summarizeInput(event.input)}`,
           event.codemode
             ? "Code-mode execution can run shell commands the guard cannot check: approve only if it is safe."
             : `The guard cannot check the ${event.tool} tool: approve only if it is safe.`,
         )
         return
       }
+      if (!call) return
       const cwd = event.tool === "shell" && isRecord(event.input) && stringField(event.input, "workdir")
         ? absolutePath(directory, stringField(event.input, "workdir"))
         : directory
@@ -326,6 +265,10 @@ export default Plugin.define({
         console.error(
           `agent-workflow snapshot ${result.timedOut ? "timed out" : `failed: ${result.stderr.trim()}`}; stop checks will not run this turn`,
         )
+        rmSync(join(CHECKS_STATE_DIR, `${String(event.sessionID)}.json`), { force: true })
+        const pending = notes.get(event.sessionID) ?? []
+        pending.push("The checks snapshot failed, so stop checks will not run this turn; tell the user.")
+        notes.set(event.sessionID, pending)
       }
     })
 
@@ -373,8 +316,12 @@ export default Plugin.define({
       if (parsed.decision === "continue" && reason) {
         await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
       } else if (parsed.decision === "final" && reason && !finalSent.has(String(event.sessionID))) {
-        finalSent.add(String(event.sessionID))
-        await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
+        try {
+          await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
+          finalSent.add(String(event.sessionID))
+        } catch (error) {
+          console.error(`agent-workflow stop checks: could not send final message: ${String(error)}`)
+        }
       }
     })
   },
