@@ -114,7 +114,7 @@ ln -sf ~/Documents/agent-workflow/adapters/agy/skills.json ~/.gemini/config/skil
 ln -sf ~/Documents/agent-workflow/adapters/agy/hooks.json ~/.gemini/config/hooks.json
 ```
 
-`skills/synced/` is managed by claude.ai skill sync and is not tracked. `hooks/herdr-agent-state.sh` is managed by herdr: a herdr update overwrites it, and the change shows up here as a diff.
+`skills/synced/` is managed by claude.ai skill sync and is not tracked.
 
 ## Credits
 
