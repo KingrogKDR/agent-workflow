@@ -1,5 +1,5 @@
 ---
-name: learn
+name: tutor
 description: "Start a learning session: say what you want to learn and it points you to the right learning skill."
 disable-model-invocation: true
 argument-hint: "<what you want to learn or work through>"

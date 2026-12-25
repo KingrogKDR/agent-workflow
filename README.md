@@ -75,7 +75,7 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 
 | Skill | Reach for it when |
 |---|---|
-| `learn` | you want to learn but don't know which skill fits; it points you to one |
+| `tutor` | you want to learn but don't know which skill fits; it points you to one |
 | `hint` | you are stuck on a problem or building something and want the smallest hint, not the answer |
 | `debug-tutor` | your code fails and you want to find the cause yourself |
 | `bug-autopsy` | you just fixed a non-trivial bug and want to know what would have caught it |
