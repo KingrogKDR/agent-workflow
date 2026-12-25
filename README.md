@@ -36,55 +36,55 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 
 ### Working
 
-| Skill | Reach for it when |
+| Skill | What it does |
 |---|---|
-| `grilling` *auto* | a plan or idea needs stress-testing, or you want to brainstorm before deciding |
-| `grill-with-docs` | the same, and the settled terms and decisions should land in a glossary and ADRs |
-| `deepen-prompt` | a task prompt should be deeper (raw inputs, methods, proof, experiments) before starting |
-| `reframe-problem` | you want the expert vocabulary and neighboring-field terms for a problem |
-| `explain-architecture` | you want a read-only architectural walkthrough of a subsystem or ownership question |
-| `git-why` | you want design rationale from git commits, PRs, and ADRs rather than guessing from code |
-| `to-spec` | a conversation has settled a feature and it needs writing into `spec.md` |
-| `to-tickets` | a spec is ready to split into tracer-bullet tickets |
-| `implement` | the agent should build a ticket or spec |
-| `drive` | you want to write a ticket's core logic yourself, with the agent navigating |
-| `tdd` *auto* | a feature or fix should be built test-first |
-| `prototype` | a design question about logic or UI is cheaper to answer with throwaway code |
-| `debug` *auto* | something is broken, failing or slow and the agent should find why |
-| `codebase-design` *auto* | you are shaping a module's interface or seam |
-| `audit-architecture` | you want a scan of a codebase for modules worth deepening |
-| `domain-modeling` *auto* | terminology needs pinning down in a glossary, or a decision in an ADR |
-| `research` *auto* | a question needs answering from primary sources, in the background |
-| `blast-radius` | you want to find what a change breaks beyond grep and prove its safety fact with real code |
-| `adversarial-review` | you want an adversarial review where only repro-proven findings survive |
-| `code-review` *auto* | a branch, PR or work in progress needs review before it is called done |
-| `understand-pr` | you are about to approve a PR and want to understand every hunk first |
-| `pr` *auto* | a PR or MR needs its description |
-| `merge-conflicts` | a merge or rebase stopped on conflicts |
-| `app-verify` | you want to create or maintain a repo-local `verify-<app>` skill that drives the real app |
-| `harden-repo` | you want to audit repeat agent mistakes in a repo and fix them structurally |
-| `retro` | a session went badly and the environment should change so it doesn't again |
-| `catch-up` | you want a plain-word catch-up of changes and waiting decisions |
-| `clean-prose` | you want to scrub AI writing tells and filler from prose |
-| `ts-style` *auto* | you want TypeScript type-system and boundary checks on `.ts`/`.tsx` files |
-| `writing-for-agents` *auto* | you are writing or editing a skill or `AGENTS.md` |
+| `grilling` *auto* | Stress-test a plan, decision, or idea through a relentless interview |
+| `grill-with-docs` | Stress-test a plan and record settled terms in `GLOSSARY.md` and ADRs |
+| `deepen-prompt` | Sharpen a task before starting by naming raw inputs, methods, proof, and experiments |
+| `reframe-problem` | Map a problem to expert terminology and neighboring fields, verify citations, and rewrite it |
+| `explain-architecture` | Give a read-only architectural walkthrough of a subsystem, runtime flow, or ownership question |
+| `git-why` | Answer design rationale and past decisions from git commits and PR history |
+| `to-spec` | Synthesize the current conversation into the feature's `spec.md` without interviewing you |
+| `to-tickets` | Split a spec into rolling rounds of tracer-bullet tickets and update its `Order of work` |
+| `implement` | Implement a piece of work from a spec or set of tickets |
+| `drive` | Implement a ticket with you designing the logic and writing core code while the agent navigates |
+| `tdd` *auto* | Build features or fix bugs test-first (red → green → refactor) |
+| `prototype` | Build a throwaway prototype to answer a design question about logic or UI |
+| `debug` *auto* | Run a structured diagnosis loop for hard bugs and performance regressions |
+| `codebase-design` *auto* | Shape deep-module interfaces, seams, and testable, AI-navigable boundaries |
+| `audit-architecture` | Scan a codebase for deepening opportunities, produce an HTML report, and grill the one you pick |
+| `domain-modeling` *auto* | Challenge terminology and record terms in `GLOSSARY.md` or decisions in ADRs |
+| `research` *auto* | Research a question in primary sources via a background agent and write cited Markdown findings |
+| `blast-radius` | Find what a change breaks beyond grep and prove the safety fact by running real code |
+| `adversarial-review` | Run an adversarial review where only findings proven by a failing run survive |
+| `code-review` *auto* | Run a parallel two-axis (Standards, Spec) fresh-context review of changes since a fixed point |
+| `understand-pr` | Gate a PR or branch on your understanding: reject oversized diffs, then explain each hunk |
+| `pr` *auto* | Write a pull or merge request description using the PR template |
+| `merge-conflicts` | Resolve an in-progress git merge or rebase conflict |
+| `app-verify` | Create or maintain a repo-local `verify-<app>` skill that drives the real app and captures proof |
+| `harden-repo` | Audit repeat agent mistakes in a repo and eliminate each at the highest structural level |
+| `retro` | Conduct a retrospective on a coding session |
+| `catch-up` | Summarize changes since your last message in plain words, visuals first, with decidable action items |
+| `clean-prose` | Scrub AI writing tells and filler from prose while preserving meaning and tone |
+| `ts-style` *auto* | Apply TypeScript type-system, boundary, and runtime best practices on `.ts`/`.tsx` files |
+| `writing-for-agents` *auto* | Write or edit skills, `AGENTS.md`, or `CLAUDE.md` |
 
 ### Learning
 
 You do the thinking; the agent asks, hints and checks. Each skill follows [`skills/LEARNING.md`](skills/LEARNING.md), draws on your own code first, and logs what sticks to `~/Documents/Obsidian/work-learnings/` (`mistakes.md`, `questions.md`, `review.md`, and the subject notes). Say "ship this" to leave a learning skill and work normally.
 
-| Skill | Reach for it when |
+| Skill | What it does |
 |---|---|
-| `tutor` | you want to learn but don't know which skill fits; it points you to one |
-| `hint` | you are stuck on a problem or building something and want the smallest hint, not the answer |
-| `debug-tutor` | your code fails and you want to find the cause yourself |
-| `bug-autopsy` | you just fixed a non-trivial bug and want to know what would have caught it |
-| `explain-back` | you think you understand a concept or API and want to prove it by teaching it back |
-| `review-tutor` | you wrote code and want a review that makes you find the issues |
-| `design-tutor` | you are designing a feature, or want your solution challenged one constraint at a time |
-| `recall-quiz` | you start a session and want a short recall quiz on past material |
-| `teach-topic` | you want to learn a topic over many sessions, from trusted sources |
-| `study-codebase` | you want to learn a codebase, a distributed system or unfamiliar code by predicting it |
+| `tutor` | Start a learning session and route you to the right learning skill |
+| `hint` | Solve a problem yourself with hints that climb one rung at a time from question to code |
+| `debug-tutor` | Find a bug yourself by testing your own hypotheses while the agent asks the next question |
+| `bug-autopsy` | Turn a fixed bug into a post-mortem: what you believed, what was true, what would have caught it |
+| `explain-back` | Teach a concept or API back from memory while the agent probes the gaps |
+| `review-tutor` | Get a senior-style review of your code that teaches through questions instead of rewriting it |
+| `design-tutor` | Design a feature or defend an existing solution, challenged one constraint at a time |
+| `recall-quiz` | Run a short spaced-recall quiz from your learning notes (predict, spot the bug, compare, apply) |
+| `teach-topic` | Learn a topic across sessions through short lessons in a per-topic workspace |
+| `study-codebase` | Learn a codebase or distributed system by predicting its behaviour and checking against the code |
 
 ## Guard
 
