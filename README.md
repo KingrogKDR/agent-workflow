@@ -86,6 +86,18 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 | `teach-topic` | Learn a topic across sessions through short lessons in a per-topic workspace |
 | `study-codebase` | Learn a codebase or distributed system by predicting its behaviour and checking against the code |
 
+## Standards
+
+Text goes into `AGENTS.md` only when a test shows it changes what an agent does (`evals/ablate.py`). The other standards hold without it, so they are listed here, where they cost no context.
+
+| Standard | Covers | How it holds |
+|---|---|---|
+| ISO 24495-1:2023, plain language | Replies, commits, PRs, docs | Rule in `AGENTS.md` |
+| Conventional Commits 1.0.0 | Commit messages, unless a repo's history differs | Rule in `AGENTS.md`; `scripts/review_scope.py` reports breaches at review |
+| SemVer 2.0.0 | Version numbers | Default behaviour, tested on Sonnet |
+| RFC 3339, in UTC | Dates and times in data and logs | Default behaviour, tested on Sonnet |
+| WCAG 2.2 AA | User interfaces | Default behaviour, tested on Sonnet with one form (labels, names, language) |
+
 ## Guard
 
 `adapters/claude/settings.json` runs in acceptEdits mode and allows every shell command, so the agent works without prompts. `hooks/guard.py` is the safety net for what is personal, private or security-relevant:

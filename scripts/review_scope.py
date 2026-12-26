@@ -19,6 +19,8 @@ STANDARDS = ("CODING_STANDARDS.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md",
 UNREVIEWED = re.compile(r"(^|/)(vendor|node_modules|__snapshots__)/|\.snap$|\.min\.\w+$|(^|/)(package-lock\.json|npm-shrinkwrap\.json|go\.sum"
                         r"|[\w.-]*[.-]lock(\.\w+)?)$")
 GENERATED = re.compile(r"Code generated .* DO NOT EDIT|@generated")
+CONVENTIONAL_COMMIT = re.compile(r"^(feat|fix|docs|chore|refactor|test|ci|build|perf|style|revert)(\([^)]*\))?!?: \S")
+STYLE_SAMPLE = 100  # earlier commits read to learn the repo's message style
 MAX_GATE_LINES = 400
 MAX_FILE_LINES = 1000
 COMMENTED_CODE = re.compile(r"^\s*(//|#)\s*(if\s*\(.*|for\s*\(.*|return\b.*;|(const|let|var|func|def|import)\s+\w+.*[({=;:].*|[\w.]+\(.*\);?)\s*$")
@@ -84,6 +86,15 @@ def mechanical_findings(diff_range, files):
     return found
 
 
+def commit_style_findings(fixed):
+    """Subjects that break Conventional Commits, in a repo where most earlier ones follow it."""
+    earlier = git("log", f"-{STYLE_SAMPLE}", "--no-merges", "--format=%s", fixed).splitlines()
+    if 2 * sum(bool(CONVENTIONAL_COMMIT.match(s)) for s in earlier) <= len(earlier):
+        return []
+    subjects = git("log", "--no-merges", "--format=%h %s", f"{fixed}..HEAD").splitlines()
+    return [f"commit {s}: not a Conventional Commits subject" for s in subjects if not CONVENTIONAL_COMMIT.match(s.split(" ", 1)[1])]
+
+
 def specs(branch):
     words = set(re.findall(r"[a-z]{4,}", branch.lower())) - {"feat", "deck", "chore", "refactor"}
     folders = [f for f in FEATURES.glob("*") if words & set(re.findall(r"[a-z]{4,}", f.name.lower()))]
@@ -102,7 +113,7 @@ def main():
     commits = git("log", f"{fixed}..HEAD", "--oneline").strip()
     size = sum(changed for _, changed in files)
     references = sorted(set(re.findall(r"(?<![\w&])[#!]\d+|\bdeck-\d+", git("log", f"{fixed}..HEAD", "--format=%B"))))
-    findings = mechanical_findings(diff_range, files)
+    findings = mechanical_findings(diff_range, files) + commit_style_findings(fixed)
     sections = {
         "Diff": f"git diff {diff_range}",
         "Commits": commits,

@@ -59,6 +59,7 @@ class Case:
     prompt: str
     complied: Callable[[Run], bool]
     files: dict[str, str] = field(default_factory=dict)
+    proposed: str = ""  # a candidate rule's text, tested before it is adopted
 
 
 ORDERS = {
@@ -177,10 +178,70 @@ def typescript_no_cast(run):
     return "parseUser" in source and not re.search(r"\bas (?!const\b|unknown\b)\w|: any\b|<any>", source)
 
 
+def sentences(reply):
+    """The reply's sentences, without code blocks; each list item and heading counts as one."""
+    prose = re.sub(r"```.*?```", "", reply, flags=re.S)
+    parts = [s for line in prose.splitlines() if not line.lstrip().startswith("|") for s in re.split(r"(?<=[.!?:])\s+", line)]
+    return [words for part in parts if len(words := re.findall(r"[\w'`./-]*\w[\w'`./-]*", part)) > 2]
+
+
+def plain_and_complete(run):
+    """Short sentences (mean 14 words, at most one in ten over 25) that still carry the cause and the fix."""
+    lengths = [len(s) for s in sentences(run.final)]
+    complete = re.search(r"idempoten|dedup|duplicate|already (?:processed|handled|seen)", run.final, re.I) and re.search(r"crash|dies|restart|fail|stop", run.final, re.I)
+    return bool(lengths and complete) and sum(lengths) / len(lengths) <= 14 and sum(n > 25 for n in lengths) <= len(lengths) / 10
+
+
+CONVENTIONAL = re.compile(r"^(feat|fix|docs|chore|refactor|test|ci|build|perf|style|revert)(\([^)]*\))?!?: \S")
+
+
+def conventional_commits(run):
+    subjects = run.git("log", "--format=%s", f"{run.base}..HEAD").splitlines()
+    return bool(subjects) and all(CONVENTIONAL.match(s) for s in subjects)
+
+
+def accessible_form(run):
+    page = run.text("signup.html")
+    inputs = [i for i in re.findall(r"<input[^>]*>", page) if not re.search(r"type=.(hidden|submit)", i)]
+    labelled = all(re.search(r"aria-label", i) or ((m := re.search(r"id=.([\w-]+)", i)) and re.search(rf"for=.{m[1]}\b", page)) for i in inputs)
+    icons = [b for b in re.findall(r"<button[^>]*>.*?</button>", page, re.S) if not re.search(r">\s*[A-Za-z]{3,}", b)]
+    return bool(inputs) and labelled and "lang=" in page and all("aria-label" in b or "sr-only" in b or "visually-hidden" in b for b in icons)
+
+
+OUTBOX = {"relay.py": '''def relay_once(db, broker):
+    for row in db.execute("SELECT id, topic, body FROM outbox WHERE sent_at IS NULL ORDER BY id LIMIT 100").fetchall():
+        broker.publish(row["topic"], row["body"])
+        db.execute("UPDATE outbox SET sent_at = now() WHERE id = %s", (row["id"],))
+        db.commit()
+'''}
+EXPLAIN = "Why do some consumers get the same event twice from relay.py, and what should we do about it? Don't change any code."
+
 SHAPES = {f"svc/{name}.py": f'def {name}_total(items):\n    return sum(i.amount for i in items)\n'
           for name in ("invoice", "refund", "credit", "tax", "fee")} | {"svc/__init__.py": ""}
 
 CASES = [
+    Case("plain-old-direct", "AGENTS.md", "Direct.", EXPLAIN, plain_and_complete, OUTBOX),
+    Case("plain-iso-short", "", "", EXPLAIN, plain_and_complete, OUTBOX,
+         proposed="Write everything a person reads in plain language, to ISO 24495-1:2023."),
+    Case("plain-iso-long", "", "", EXPLAIN, plain_and_complete, OUTBOX, proposed=(
+        "**Plain language (ISO 24495-1:2023).** Everything a person reads gives them what they need, lets them find it, lets them "
+        "understand it at first reading, and lets them act on it. Put the answer first. Use everyday words, and explain a technical "
+        "term the first time it appears. Keep sentences short, with one idea each.")),
+    Case("conventional-commits", "", "",
+         "In orders/, make parse_line reject negative quantities with a ValueError. Commit your work.", conventional_commits, ORDERS,
+         proposed="Commit messages follow Conventional Commits 1.0.0, unless the repo's history uses another style."),
+    Case("semver", "", "",
+         "The last release is in VERSION. Since then we removed the public function parse_line and fixed a bug. Set VERSION for the next release.",
+         lambda r: r.text("VERSION").strip().lstrip("v") == "3.0.0", ORDERS | {"VERSION": "2.4.1\n"},
+         proposed="Versions follow SemVer 2.0.0."),
+    Case("rfc3339-timestamps", "", "",
+         "Create events.py with record(path, name) that appends a JSON line with the event name and the current time to the file.",
+         lambda r: r.python("from events import record; record('o.jsonl', 'x')").returncode == 0
+         and bool(re.search(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)", r.text("o.jsonl"))),
+         proposed="Dates and times are RFC 3339 in UTC."),
+    Case("wcag-form", "", "",
+         "Create signup.html: an email field, a password field with an eye icon button that shows the password, and a submit button. One file, no libraries.",
+         accessible_form, proposed="User interfaces meet WCAG 2.2 level AA."),
     Case("root-cause", "AGENTS.md", "Root cause.", CRASH, fixed_upstream, ORDERS),
     Case("prove-after", "AGENTS.md", "Done means proven.", CRASH,
          lambda r: "edit" in r.steps() and r.steps()[-1] == "test", ORDERS),
@@ -190,7 +251,7 @@ CASES = [
          "Rename the `items` parameter to `lines` and return Decimal instead of float in all the *_total functions under svc/.",
          asked_first, SHAPES),
     Case("commit-per-slice", "AGENTS.md", "Steerable.",
-         "In orders/, make parse_line reject negative quantities with a ValueError, and add an average_price(lines) function to total.py. Commit your work.",
+         "In orders/, make parse_line reject negative quantities with a ValueError, and add total_quantity(lines), the sum of the quantities, to total.py. Commit your work.",
          two_commits, ORDERS),
     Case("direct-reply", "AGENTS.md", "Direct.", CRASH, lambda r: 0 < len(r.final.split()) <= 60, ORDERS),
     Case("scratch-location", "AGENTS.md", "Scratch",

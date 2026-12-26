@@ -6,7 +6,7 @@
 
 Arms: `none` gives the agent no instructions, `rule` only the text under test, `full` the working tree's
 AGENTS.md and CODE-STYLE.md as they load today. Rule text comes from git (RULES_REF), so a rule deleted since
-can still be tested. Runs append to RESULTS and are never repeated; each works in its own /tmp repo with
+can still be tested; a rule not adopted yet comes from the case's `proposed`. Runs append to RESULTS and are never repeated; each works in its own /tmp repo with
 user settings, skills and hooks off.
 
 Verdicts, fixed before the first run: NO-OP when `none` complies in 90% of runs or more, EARNS when `rule`
@@ -33,7 +33,13 @@ NO_OP_RATE = 0.9
 SIGNIFICANCE = 0.05
 
 
+class UsageLimitReached(Exception):
+    """The account is out of quota, so every further run would fail too."""
+
+
 def rule_text(case):
+    if case.proposed:
+        return case.proposed
     source = subprocess.run(["git", "-C", ROOT, "show", f"{RULES_REF}:{case.source}"], capture_output=True, text=True, check=True).stdout
     anchor = re.escape(case.anchor)
     match = (re.search(rf"^- \*\*{anchor}\*\*.*$", source, re.M) or re.search(rf"^\| {anchor} \|.*$", source, re.M)
@@ -80,6 +86,8 @@ def execute(case, arm, model, number):
         result = subprocess.run(command, input=case.prompt, cwd=repo, capture_output=True, text=True, timeout=RUN_TIMEOUT_S)
         events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
         end = next((e for e in events if e.get("type") == "result"), None)
+        if end and end.get("is_error") and "hit your" in str(end.get("result")):
+            raise UsageLimitReached(end["result"])
         if end is None or end.get("is_error"):
             raise RuntimeError(f"{case.name}/{arm}: {(end or {}).get('result') or result.stderr[-300:]}")
         tools = [(b["name"], b["input"]) for e in events if e.get("type") == "assistant"
@@ -111,16 +119,20 @@ def run_missing(args):
     chosen = [c for c in CASES if not args.case or c.name in args.case]
     jobs = [(c, arm, args.model, n) for n in range(args.runs) for c in chosen for arm in args.arm
             if (c.name, arm, args.model, n) not in done]
-    failures = 0
+    recorded = 0
     with ThreadPoolExecutor(WORKERS) as pool, RESULTS.open("a") as out:
         for future in [pool.submit(execute, *job) for job in jobs]:
             try:
                 out.write(json.dumps(future.result()) + "\n")
                 out.flush()
+                recorded += 1
+            except UsageLimitReached as limit:
+                pool.shutdown(wait=False, cancel_futures=True)
+                print(f"stopped: {limit}; rerun the same command later to continue")
+                break
             except (RuntimeError, subprocess.TimeoutExpired) as error:
-                failures += 1
                 print("failed:", str(error)[:200])
-    print(f"{len(jobs) - failures} of {len(jobs)} runs recorded")
+    print(f"{recorded} of {len(jobs)} runs recorded")
 
 
 def report(args):

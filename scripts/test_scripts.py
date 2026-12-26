@@ -51,12 +51,12 @@ class ReviewScopeTest(unittest.TestCase):
     def git(self, *args):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=self.repo, check=True)
 
-    def commit(self, files):
+    def commit(self, files, message="change #12"):
         for path, text in files.items():
             (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / path).write_text(text)
         self.git("add", "-A")
-        self.git("commit", "-qm", "change #12")
+        self.git("commit", "-qm", message)
 
     def scope(self, fixed="main"):
         return subprocess.run([sys.executable, SCRIPTS / "review_scope.py", fixed], cwd=self.repo, capture_output=True, text=True)
@@ -77,6 +77,19 @@ class ReviewScopeTest(unittest.TestCase):
         self.assertIn("app.py:2: commented-out code", findings)
         self.assertIn("app.py:3: type or lint suppression", findings)
         self.assertNotIn("ok.py", findings)
+
+    def test_commit_style_follows_the_repo(self):
+        self.commit({"app.py": "x = 2\n"})
+        self.assertNotIn("Conventional", self.scope().stdout)
+        self.git("switch", "-q", "main")
+        for n in range(2):
+            self.commit({"app.py": f"y = {n}\n"}, "feat: earlier work")
+        self.git("switch", "-qc", "next")
+        self.commit({"app.py": "y = 5\n"}, "Tweak things")
+        self.commit({"app.py": "y = 6\n"}, "fix(app): correct y")
+        findings = self.scope().stdout.partition("## Mechanical findings")[2]
+        self.assertIn("Tweak things: not a Conventional", findings)
+        self.assertNotIn("correct y", findings)
 
     def test_bad_fixed_point_and_empty_diff_stop(self):
         self.assertEqual(self.scope("nope").returncode, 1)
