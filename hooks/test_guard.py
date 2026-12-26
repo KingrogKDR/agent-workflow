@@ -58,6 +58,12 @@ class GuardTest(unittest.TestCase):
         make_repo(cls.ignoring)
         pathlib.Path(cls.ignoring, ".git/info/exclude").write_text("local.db\n")
         pathlib.Path(cls.ignoring, "local.db").write_text("data")
+        cls.building = os.path.join(root, "building")
+        make_repo(cls.building)
+        pathlib.Path(cls.building, ".git/info/exclude").write_text("node_modules\n")
+        for repo in (cls.building, cls.ignoring):
+            pathlib.Path(repo, "node_modules").mkdir()
+            pathlib.Path(repo, "node_modules/a.js").write_text("x")
         make_dirty(cls.main)
         make_dirty(cls.feature)
         make_repo(cls.throwaway)
@@ -199,6 +205,11 @@ class GuardTest(unittest.TestCase):
             ("git push origin :main", self.feature, "deny"),
             ("git push --delete origin main", self.feature, "deny"),
             ("git push --delete origin feat", self.feature, "allow"),
+            ("git push origin main :old-feature", self.feature, "allow"),
+            ("git clean -fdX", self.building, "allow"),
+            ("git clean -fdx node_modules", self.ignoring, "allow"),
+            ("env | grep -c TOKEN", self.feature, "allow"),
+            ("gh auth token | grep -q .", self.feature, "allow"),
             ("git push -f origin HEAD:refs/heads/main", self.feature, "deny"),
             ("git push -f origin 'refs/heads/*:refs/heads/*'", self.feature, "deny"),
             (f"{FORCE} --all", self.feature, "deny"),

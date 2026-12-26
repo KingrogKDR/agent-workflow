@@ -13,13 +13,13 @@ The OpenCode and Antigravity adapters call `snapshot` and `evaluate_stop` with t
 A repo picks its own commands with an executable `.claude/checks.sh` at its root, called as
 `checks.sh file <path>` or `checks.sh stop`; otherwise commands come from the project's config files.
 """
-import hashlib
 import json
 import os
 import shutil
 import re
 import subprocess
 import sys
+import tempfile
 from typing import Literal, NamedTuple
 
 STATE_DIR = "/tmp/claude-checks"
@@ -93,10 +93,8 @@ def git_root(path):
 
 
 def tree_fingerprint(root):
-    digest = hashlib.sha256()
-    for args in (["git", "rev-parse", "HEAD"], ["git", "status", "--porcelain", "-uall"], ["git", "diff", "HEAD"]):
-        digest.update(run(args, root).stdout.encode())
-    return digest.hexdigest()
+    """Changes with every commit and every edit, including edits to untracked files."""
+    return run(["git", "rev-parse", "HEAD"], root).stdout.strip() + tree_snapshot(root)
 
 
 def state_path(session_id):
@@ -258,17 +256,25 @@ def claude_turn(transcript_path):
     return Turn(replied_to, request, actions, final)
 
 
-def changed_code_lines(repo, since_head):
-    """Added plus deleted lines in code files since the turn began, committed or not, and untracked files' lines."""
+def tree_snapshot(repo):
+    """Stores the working tree, untracked files included, as a git tree and returns its id; the real index stays untouched."""
+    with tempfile.TemporaryDirectory() as directory:
+        index = os.path.join(directory, "index")
+        current = os.path.join(repo, run(["git", "rev-parse", "--git-path", "index"], repo).stdout.strip())
+        if os.path.exists(current):
+            shutil.copy(current, index)
+        with_index = ["env", f"GIT_INDEX_FILE={index}", "git"]
+        run([*with_index, "add", "-A", "--ignore-errors"], repo)
+        return run([*with_index, "write-tree"], repo).stdout.strip()
+
+
+def changed_code_lines(repo, since_tree):
+    """Added plus deleted lines in code files since that snapshot, committed or not."""
     total = 0
-    for line in run(["git", "diff", "--numstat", since_head], repo).stdout.splitlines():
+    for line in run(["git", "diff", "--numstat", since_tree, tree_snapshot(repo)], repo).stdout.splitlines():
         added, deleted, path = line.split("\t", 2)
         if added != "-" and os.path.splitext(path)[1] in CODE_EXTENSIONS:  # "-" marks a binary file.
             total += int(added) + int(deleted)
-    for path in run(["git", "ls-files", "--others", "--exclude-standard"], repo).stdout.splitlines():
-        if os.path.splitext(path)[1] in CODE_EXTENSIONS:
-            with open(os.path.join(repo, path), errors="replace") as file:
-                total += sum(1 for _ in file)
     return total
 
 
@@ -311,7 +317,7 @@ def snapshot(payload):
     if repo:
         head = run(["git", "rev-parse", "HEAD"], repo).stdout.strip()
         save_state(payload["session_id"], {"repo": repo, "fingerprint": tree_fingerprint(repo), "head": head,
-                                          "code_lines": changed_code_lines(repo, head), "blocks": 0})
+                                          "tree": tree_snapshot(repo), "blocks": 0})
 
 
 def check_file(payload):
@@ -346,7 +352,7 @@ def evaluate_stop(session_id, read_turn, waiting):
         roots = {project_root(p, repo) for p in changed_paths(repo, state["head"])} - {None}
         problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
     if not problems and (turn := read_turn()):
-        problems = missing_review(turn, changed_code_lines(repo, state["head"]) - state["code_lines"])
+        problems = missing_review(turn, changed_code_lines(repo, state["tree"]))
         problems += ["Not finished: " + gap for gap in review_completion(turn)]
     if problems and state["blocks"] < MAX_STOP_BLOCKS:
         state["blocks"] += 1

@@ -82,6 +82,18 @@ class EvaluateStopTest(unittest.TestCase):
         pathlib.Path(self.repo, "notes.md").write_text("changed")
         self.assertIsNone(self.judge())
 
+    def test_rewriting_uncommitted_code_needs_a_review(self):
+        old = pathlib.Path(self.repo, "old.py")
+        old.write_text("x = 1\n" * checks.MIN_REVIEWED_LINES)
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+        old.write_text("y = 2\n" * checks.MIN_REVIEWED_LINES)
+        self.assertEqual(self.judge().decision, "retry")
+
+    def test_a_dangling_link_does_not_break_the_snapshot(self):
+        pathlib.Path(self.repo, ".#a.py").symlink_to("nowhere")
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+        self.assertIsNone(self.judge())
+
     def test_a_changed_binary_file_counts_no_lines(self):
         clip = pathlib.Path(self.repo, "clip.ts")
         clip.write_bytes(b"\0\1")

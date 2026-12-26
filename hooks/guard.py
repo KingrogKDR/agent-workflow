@@ -50,6 +50,7 @@ SECRET_DIRS = [os.path.expanduser(d) for d in (
 STRING_COMMANDS = {"echo", "printf"}  # Their words are text, not files they open.
 METADATA_COMMANDS = {"ls", "stat", "wc", "test", "[", "[[", "ln", "chmod", "touch", "mkdir"}  # They show no file's contents.
 FILTERS = {"grep", "rg", "sed", "cut", "awk", "wc"}
+REBUILDABLE = {"node_modules", "__pycache__", ".venv", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", "dist", "target"}
 SECRET_NAME = re.compile(r"token|secret|passw|credential|api.?key|private", re.I)
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
 RECURSIVE_SEARCH = {"rg", "ag"}  # Recursive without a flag.
@@ -263,7 +264,8 @@ def hides_secrets(printer, piped_to):
     """Whether the next command in the pipe keeps the printed secrets from the agent."""
     if not piped_to or piped_to[0] not in FILTERS:
         return False
-    if piped_to[0] == "wc":
+    letters, longs = options(piped_to[1:])
+    if piped_to[0] == "wc" or piped_to[0] in ("grep", "rg") and (letters & {"c", "q"} or longs & {"--count", "--quiet"}):
         return True
     return os.path.basename(printer[0]) == "printenv" and not any(SECRET_NAME.search(word) for word in piped_to[1:])
 
@@ -424,7 +426,10 @@ def check_git(directory, name, args):
     forced = "f" in letters or "--mirror" in longs or any(a.startswith("+") for a in args) or any(
         long.startswith("--force") and long != "--force-if-includes" for long in longs)
     deletes = "--delete" in longs or "d" in letters or any(a.startswith(":") for a in args)
-    if sub == "push" and (forced or deletes) and resolved and (branch := forced_default_branch(repo, args, longs)):
+    judged = args
+    if not forced and "--delete" not in longs and "d" not in letters:  # Only the `:branch` refs are deleted.
+        judged = [a for a in args if not a.startswith("-")][:1] + [a for a in args if a.startswith(":")]
+    if sub == "push" and (forced or deletes) and resolved and (branch := forced_default_branch(repo, judged, longs)):
         found.append(deny(f"force-push to or deletion of the default branch `{branch}` destroys shared history"))
     if sub == "push" and forced and not resolved:
         found.append(ask("This force-pushes from a repo the guard cannot identify: approve if it is not the default branch."))
@@ -433,12 +438,17 @@ def check_git(directory, name, args):
     return found + ([loss] if (loss := discarded_work(repo if resolved else None, sub, args, letters, longs)) else [])
 
 
-def has_changes(repo, untracked, ignored=False):
-    """Whether the repo has untracked (and `ignored`) files, or else tracked changes, to lose; assumed when the repo is unknown."""
-    if repo is None:
+def has_tracked_changes(repo):
+    """Whether tracked files have changes to lose; assumed when the repo is unknown."""
+    return repo is None or any(not line.startswith("??") for line in git(repo, "status", "--porcelain").splitlines())
+
+
+def cleans_work(repo, args):
+    """Whether this `git clean` would delete more than rebuildable folders; assumed when the guard can't tell."""
+    if repo is None or any(char in arg for arg in args for char in ("$", *INERT.values())):
         return True
-    lines = git(repo, "status", "--porcelain", *(["--ignored"] if ignored else [])).splitlines()
-    return any(line.startswith(("??", "!!")) == untracked for line in lines)
+    doomed = re.findall(r"^Would remove (.+)$", git(repo, "clean", "--dry-run", *args), re.M)
+    return any(not REBUILDABLE & set(path.strip('"').split("/")) for path in doomed)
 
 
 def discarded_work(repo, sub, args, letters, longs):
@@ -447,10 +457,9 @@ def discarded_work(repo, sub, args, letters, longs):
     staged_only = ("--staged" in longs or "S" in letters) and not ("--worktree" in longs or "W" in letters)
     if ((sub == "reset" and "--hard" in longs)
             or (sub == "checkout" and (whole_tree or "f" in letters or "--force" in longs))
-            or (sub == "restore" and whole_tree and not staged_only)) and has_changes(repo, untracked=False):
+            or (sub == "restore" and whole_tree and not staged_only)) and has_tracked_changes(repo):
         return deny("this command discards uncommitted work")
-    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs) and has_changes(
-            repo, untracked=True, ignored=bool(letters & {"x", "X"})):
+    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs) and cleans_work(repo, args):
         return deny("this command deletes untracked files")
     return None
 
