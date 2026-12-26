@@ -15,11 +15,6 @@ const GUARD_TIMEOUT_MS = 10_000
 const SNAPSHOT_TIMEOUT_MS = 30_000
 const FILE_CHECKS_TIMEOUT_MS = 120_000
 const STOP_CHECKS_TIMEOUT_MS = 1_800_000
-const TOOL_TARGET_LIMIT = 200
-// Mirrors REVIEW_LIMITS in hooks/checks.py, which truncates the turn summary the reviewer reads.
-const REVIEW_REQUEST_LIMIT = 6000
-const REVIEW_ACTIONS_LIMIT = 80
-const REVIEW_FINAL_LIMIT = 4000
 // Mirrors STATE_DIR in hooks/checks.py, where per-session stop-check state lives.
 const CHECKS_STATE_DIR = "/tmp/claude-checks"
 
@@ -115,18 +110,13 @@ function messageText(message: Record<string, unknown>): string {
 function toolTarget(block: Record<string, unknown>): string {
   const state = isRecord(block.state) ? block.state : {}
   const input = isRecord(state.input) ? state.input : {}
-  const target =
-    stringField(input, "command") ||
-    stringField(input, "path") ||
-    stringField(input, "pattern") ||
-    stringField(block, "name")
-  return target.slice(0, TOOL_TARGET_LIMIT)
+  return ["command", "path", "pattern", "id", "description"].map((key) => stringField(input, key)).find(Boolean) ?? ""
 }
 
 interface TurnSummary {
   repliedTo: string
   request: string
-  actions: string
+  actions: { tool: string; target: string }[]
   final: string
 }
 
@@ -143,24 +133,18 @@ function turnSummary(messages: unknown): TurnSummary | undefined {
       .slice(0, turnStart)
       .reverse()
       .map(messageText)
-      .find((text) => text.trim()) ?? "(none)"
-  const actions: string[] = []
+      .find((text) => text.trim()) ?? ""
+  const actions: TurnSummary["actions"] = []
   let final = ""
   for (const message of records.slice(turnStart + 1)) {
     if (message.type !== "assistant" || !Array.isArray(message.content)) continue
     for (const block of message.content) {
       if (!isRecord(block)) continue
-      if (block.type === "tool") actions.push(`${stringField(block, "name")}: ${toolTarget(block)}`)
+      if (block.type === "tool") actions.push({ tool: stringField(block, "name"), target: toolTarget(block) })
       if (block.type === "text" && stringField(block, "text").trim()) final = stringField(block, "text")
     }
   }
-  const request = messageText(records[turnStart])
-  return {
-    repliedTo: repliedTo.slice(-REVIEW_REQUEST_LIMIT),
-    request: request.slice(-REVIEW_REQUEST_LIMIT),
-    actions: actions.slice(-REVIEW_ACTIONS_LIMIT).join("\n") || "(none)",
-    final: final.slice(-REVIEW_FINAL_LIMIT),
-  }
+  return { repliedTo, request: messageText(records[turnStart]), actions, final }
 }
 
 export default Plugin.define({
@@ -275,13 +259,7 @@ export default Plugin.define({
         console.error(`agent-workflow stop checks: could not read session context: ${String(error)}`)
         return
       }
-      const payload = JSON.stringify({
-        session_id: String(event.sessionID),
-        replied_to: summary?.repliedTo ?? "(none)",
-        request: summary?.request ?? "",
-        actions: summary?.actions ?? "(none)",
-        final: summary?.final ?? "",
-      })
+      const payload = JSON.stringify({ session_id: String(event.sessionID), turn: summary ?? null })
       const result = await runPython(stopAdapterPath, [], payload, STOP_CHECKS_TIMEOUT_MS)
       if (result.timedOut || result.failed) {
         console.error(
@@ -300,9 +278,9 @@ export default Plugin.define({
       }
       if (!isRecord(parsed)) return
       const reason = typeof parsed.reason === "string" ? parsed.reason : ""
-      if (parsed.decision === "continue" && reason) {
+      if (parsed.decision === "retry" && reason) {
         await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
-      } else if (parsed.decision === "final" && reason && !finalSent.has(String(event.sessionID))) {
+      } else if (parsed.decision === "give_up" && reason && !finalSent.has(String(event.sessionID))) {
         try {
           await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })
           finalSent.add(String(event.sessionID))

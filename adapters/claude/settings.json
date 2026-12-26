@@ -1,5 +1,9 @@
 {
   "model": "opus",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -32,6 +36,17 @@
             "type": "command",
             "command": "python3 /home/kingrog/.claude/hooks/checks.py file",
             "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /home/kingrog/.claude/hooks/checks.py brief",
+            "timeout": 10
           }
         ]
       }

@@ -112,9 +112,7 @@ class ChecksAgyTest(unittest.TestCase):
                 handle.write(json.dumps(entry) + "\n")
             transcript_path = handle.name
         try:
-            replied_to, request, actions, final = checks_agy.turn_summary(
-                transcript_path, {"request": 6000, "actions": 80, "final": 4000}
-            )
+            replied_to, request, actions, final = checks_agy.read_turn(transcript_path, checks_agy.load_checks_module())
         finally:
             os.unlink(transcript_path)
 

@@ -35,24 +35,21 @@ class StopTest(unittest.TestCase):
             self.addCleanup(lambda: os.unlink(checks.state_path(session_id)))
             checks.snapshot({"session_id": session_id, "cwd": repo})
             pathlib.Path(repo, "notes.txt").write_text("changed\n")
-            checks.review_completion = lambda *summary: ["forgot tests"]
+            checks.review_completion = lambda turn: ["forgot tests"]
 
             payload = {
                 "session_id": session_id,
-                "request": "add feature",
-                "replied_to": "(none)",
-                "actions": "(none)",
-                "final": "done",
+                "turn": {"request": "add feature", "repliedTo": "", "actions": [], "final": "done"},
             }
             first = checks_opencode.evaluate(payload, checks)
-            self.assertEqual(first.get("decision"), "continue")
+            self.assertEqual(first.get("decision"), "retry")
             self.assertIn("forgot tests", first.get("reason", ""))
 
             second = checks_opencode.evaluate(payload, checks)
-            self.assertEqual(second.get("decision"), "final")
+            self.assertEqual(second.get("decision"), "give_up")
             self.assertIn("forgot tests", second.get("reason", ""))
 
-            self.assertEqual(checks_opencode.evaluate(payload, checks), {})
+            self.assertIsNone(checks_opencode.evaluate(payload, checks))
 
 
 if __name__ == "__main__":

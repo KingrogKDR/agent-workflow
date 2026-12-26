@@ -4,8 +4,11 @@
 Modes, each reading its hook payload on stdin:
   snapshot  UserPromptSubmit: fingerprints the working tree, so `stop` can tell whether the turn changed it.
   file      PostToolUse on Edit/Write/MultiEdit: formats and lints the edited file.
-  stop      Stop: typechecks, lints and tests every project the turn touched, then has Haiku compare
-            the user's request with what the agent did and blocks on any gap.
+  stop      Stop: typechecks, lints and tests every project the turn touched, checks the change was
+            reviewed, then has Haiku compare the user's request with what the agent did.
+  brief     SubagentStart: hands every subagent the contract in skills/SUBAGENT-BRIEF.md.
+
+The OpenCode and Antigravity adapters call `snapshot` and `evaluate_stop` with their own transcripts.
 
 A repo picks its own commands with an executable `.claude/checks.sh` at its root, called as
 `checks.sh file <path>` or `checks.sh stop`; otherwise commands come from the project's config files.
@@ -14,8 +17,10 @@ import hashlib
 import json
 import os
 import shutil
+import re
 import subprocess
 import sys
+from typing import Literal, NamedTuple
 
 STATE_DIR = "/tmp/claude-checks"
 MAX_STOP_BLOCKS = 1  # One retry: each block reruns the main model over the whole context, so the user sees what's left.
@@ -24,7 +29,13 @@ PROJECT_MARKERS = ["go.mod", "package.json", "pyproject.toml", "Cargo.toml"]
 JS_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 PRETTIER_EXTENSIONS = JS_EXTENSIONS | {".json", ".css", ".scss", ".html", ".yaml", ".yml"}
 REVIEW_MODEL = "claude-haiku-5-5"
-REVIEW_LIMITS = {"request": 6000, "actions": 80, "final": 4000}  # characters, lines, characters
+MESSAGE_LIMIT = 6000  # characters of each message the reviewer reads
+ACTIONS_LIMIT = 60_000  # characters of tool calls the reviewer reads, latest kept
+TARGET_LIMIT = 1000  # characters per tool call; a shorter cut hid the test runs at the end of long commands
+CODE_EXTENSIONS = JS_EXTENSIONS | {".go", ".py", ".rs", ".java", ".kt", ".sql", ".sh", ".c", ".cpp", ".h"}
+MIN_REVIEWED_LINES = 30  # changed code lines below which a change is trivial and needs no review
+MAX_REVIEWS = 2  # one review, and one of the fixes it led to
+SUBAGENT_BRIEF = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "skills", "SUBAGENT-BRIEF.md")
 REVIEW_PROMPT = """You check whether an AI coding agent finished what the user asked in this turn.
 
 Agent's previous message, which the user is answering:
@@ -43,10 +54,33 @@ Report a gap only when it is clear from the above:
 - part of the request left undone, or reported as done without being done;
 - "done" claimed with no check run that proves it (test, command, reproduction);
 - a shortcut (unlinked TODO, skipped test, suppression, special case) the user did not approve.
+Long commands are cut at "[...]", so output or steps you cannot see are not a gap by themselves.
 Not gaps: a question back to the user, a plan awaiting approval, findings left for the user after one review and
-one re-review, and a preference the user stated for the future (it asks for no action now). Ignore style.
+one re-review, and a preference the user stated for the future (it asks for no action now). A separate check covers whether the
+change was code-reviewed, so never report that. Ignore style.
 
 Reply with JSON only: {{"gaps": []}} when finished, else {{"gaps": ["<one gap per item>"]}}."""
+
+
+class Turn(NamedTuple):
+    """One user request and everything the agent did for it."""
+    replied_to: str
+    request: str
+    actions: list[str]  # "<tool>: <target>", in order
+    final: str
+
+
+class Verdict(NamedTuple):
+    decision: Literal["retry", "give_up"]
+    problems: list[str]
+
+    @property
+    def reason(self):
+        heading = {
+            "retry": "The work is not done. Fix the cause, or tell the user why you can't:",
+            "give_up": "Checks still fail after the agent's retry; it stopped with them open:",
+        }[self.decision]
+        return "\n\n".join([heading, *self.problems])
 
 
 def run(args, cwd):
@@ -72,11 +106,15 @@ def state_path(session_id):
 
 def load_state(session_id):
     path = state_path(session_id)
-    return json.load(open(path)) if os.path.exists(path) else {}
+    if not os.path.exists(path):
+        return {}
+    with open(path) as file:
+        return json.load(file)
 
 
 def save_state(session_id, state):
-    json.dump(state, open(state_path(session_id), "w"))
+    with open(state_path(session_id), "w") as file:
+        json.dump(state, file)
 
 
 def project_root(path, stop_at):
@@ -184,15 +222,21 @@ def message_text(content):
     return "\n".join(block["text"] for block in content if block.get("type") == "text")
 
 
+def describe_action(name, target):
+    text = str(target)
+    half = TARGET_LIMIT // 2
+    return f"{name}: {text if len(text) <= TARGET_LIMIT else text[:half] + ' [...] ' + text[-half:]}"
+
+
 def describe_tool_call(block):
     tool_input = block["input"]
-    target = tool_input.get("file_path") or tool_input.get("command") or tool_input.get("pattern") or ""
-    return f"{block['name']}: {str(target)[:200]}"
+    target = next((tool_input[k] for k in ("file_path", "command", "pattern", "skill", "description") if tool_input.get(k)), "")
+    return describe_action(block["name"], target)
 
 
-def turn_summary(transcript_path):
-    """Returns the agent message the user answered, the user's request, the agent's tool calls since, and its final message."""
-    entries = [json.loads(line) for line in open(transcript_path) if line.strip()]
+def claude_turn(transcript_path):
+    with open(transcript_path) as transcript:
+        entries = [json.loads(line) for line in transcript if line.strip()]
     turn_start = max(
         i for i, e in enumerate(entries)
         if e.get("type") == "user" and not e.get("isMeta") and message_text(e["message"]["content"]).strip()
@@ -210,16 +254,45 @@ def turn_summary(transcript_path):
         actions += [describe_tool_call(b) for b in content if b.get("type") == "tool_use"]
         final = message_text(content) or final
     request = message_text(entries[turn_start]["message"]["content"])
-    return (
-        replied_to[-REVIEW_LIMITS["request"]:],
-        request[-REVIEW_LIMITS["request"]:],
-        "\n".join(actions[-REVIEW_LIMITS["actions"]:]) or "(none)",
-        final[-REVIEW_LIMITS["final"]:],
-    )
+    return Turn(replied_to, request, actions, final)
 
 
-def review_completion(replied_to, request, actions, final):
-    prompt = REVIEW_PROMPT.format(replied_to=replied_to, request=request, actions=actions, final=final)
+def changed_code_lines(repo, since_head):
+    """Added plus deleted lines in code files since the turn began, committed or not, and untracked files' lines."""
+    total = 0
+    for line in run(["git", "diff", "--numstat", since_head], repo).stdout.splitlines():
+        added, deleted, path = line.split("\t", 2)
+        if os.path.splitext(path)[1] in CODE_EXTENSIONS:
+            total += int(added) + int(deleted)
+    for path in run(["git", "ls-files", "--others", "--exclude-standard"], repo).stdout.splitlines():
+        if os.path.splitext(path)[1] in CODE_EXTENSIONS:
+            with open(os.path.join(repo, path), errors="replace") as file:
+                total += sum(1 for _ in file)
+    return total
+
+
+def is_edit(action):
+    tool, _, target = action.partition(": ")
+    return (tool.lower() in ("edit", "write", "multiedit", "edit_file", "write_file")
+            and os.path.splitext(target)[1] in CODE_EXTENSIONS) or bool(re.search(r"\bgit\b[^|;&]*\bcommit\b", target))
+
+
+def missing_review(turn, changed_lines):
+    """The review rule in AGENTS.md: a non-trivial change is reviewed once, and its fixes once more."""
+    if changed_lines < MIN_REVIEWED_LINES:
+        return []
+    reviews = [i for i, action in enumerate(turn.actions) if re.match(r"(skill|read_file): .*\bcode-review\b", action, re.I)]
+    if not reviews and "code-review" not in turn.request:
+        return [f"{changed_lines} changed code lines were never reviewed: run the `code-review` skill."]
+    if reviews and len(reviews) < MAX_REVIEWS and any(is_edit(action) for action in turn.actions[reviews[-1]:]):
+        return ["Code changed after its review: run the `code-review` skill once more, on the fixes."]
+    return []
+
+
+def review_completion(turn):
+    prompt = REVIEW_PROMPT.format(
+        replied_to=turn.replied_to[-MESSAGE_LIMIT:] or "(none)", request=turn.request[-MESSAGE_LIMIT:],
+        actions="\n".join(turn.actions)[-ACTIONS_LIMIT:] or "(none)", final=turn.final[-MESSAGE_LIMIT:])
     # Hooks stay off in the reviewer, or its own Stop would run this check again.
     result = subprocess.run(
         ["claude", "-p", "--model", REVIEW_MODEL, "--tools", "", "--no-session-persistence",
@@ -254,31 +327,49 @@ def check_file(payload):
         print(json.dumps({"decision": "block", "reason": "Checks on the edited file failed:\n\n" + "\n\n".join(reports)}))
 
 
-def check_stop(payload):
-    state = load_state(payload["session_id"])
+def evaluate_stop(session_id, read_turn, waiting):
+    """Judges a finished turn; None lets it end.
+
+    `read_turn` returns the Turn, or None without a user request. `waiting` is true while background work will
+    wake the agent again: the turn is paused, not finished, so it is judged when it ends for good.
+    """
+    state = load_state(session_id)
     repo = state.get("repo")
-    if not repo or tree_fingerprint(repo) == state["fingerprint"]:
-        return
+    if waiting or not repo or tree_fingerprint(repo) == state["fingerprint"]:
+        return None
     script = declared_checks(repo)
     if script:
         problems = failures([[script, "stop"]], repo)
     else:
         roots = {project_root(p, repo) for p in changed_paths(repo, state["head"])} - {None}
         problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
-    if not problems:
-        problems = ["Not finished: " + gap for gap in review_completion(*turn_summary(payload["transcript_path"]))]
+    if not problems and (turn := read_turn()):
+        problems = missing_review(turn, changed_code_lines(repo, state["head"]))
+        problems += ["Not finished: " + gap for gap in review_completion(turn)]
     if problems and state["blocks"] < MAX_STOP_BLOCKS:
         state["blocks"] += 1
-        save_state(payload["session_id"], state)
-        print(json.dumps({"decision": "block", "reason": "The work is not done (CLAUDE.md, Done means proven). Fix the cause, or tell the user why you can't:\n\n" + "\n\n".join(problems)}))
-        return
+        save_state(session_id, state)
+        return Verdict("retry", problems)
     state.update(fingerprint=tree_fingerprint(repo), blocks=0)
-    save_state(payload["session_id"], state)
-    if problems:
-        print(json.dumps({"systemMessage": "Stop checks still fail after the agent's retry; it stopped with them open."}))
+    save_state(session_id, state)
+    return Verdict("give_up", problems) if problems else None
 
 
-MODES = {"snapshot": snapshot, "file": check_file, "stop": check_stop}
+def check_stop(payload):
+    verdict = evaluate_stop(payload["session_id"], lambda: claude_turn(payload["transcript_path"]),
+                            waiting=bool(payload.get("background_tasks")))
+    if verdict and verdict.decision == "retry":
+        print(json.dumps({"decision": "block", "reason": verdict.reason}))
+    elif verdict:
+        print(json.dumps({"systemMessage": verdict.reason}))
+
+
+def brief_subagent(payload):
+    with open(SUBAGENT_BRIEF) as brief:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": brief.read()}}))
+
+
+MODES = {"snapshot": snapshot, "file": check_file, "stop": check_stop, "brief": brief_subagent}
 
 if __name__ == "__main__":
     MODES[sys.argv[1]](json.load(sys.stdin))

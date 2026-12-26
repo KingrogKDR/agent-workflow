@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """OpenCode Stop adapter for hooks/checks.py.
 
-The plugin supplies the turn summary from the session context; this adapter reuses
-checks.py's repo commands and completion review, then reports whether the plugin
-should send the agent back or stop with problems still open.
+Reads `{session_id, turn}` from the plugin, with `turn` as its TurnSummary or null, and prints the
+Verdict as `{decision, reason}`, or null when the turn may end. The plugin skips the call while
+background work is running.
 """
 import importlib.util
 import json
@@ -23,42 +23,15 @@ def load_checks_module():
 
 
 def evaluate(payload, checks):
-    session_id = payload.get("session_id", "default")
-    state = checks.load_state(session_id)
-    repo = state.get("repo")
-    if not repo or checks.tree_fingerprint(repo) == state.get("fingerprint"):
-        return {}
-    script = checks.declared_checks(repo)
-    if script:
-        problems = checks.failures([[script, "stop"]], repo)
-    else:
-        roots = {checks.project_root(p, repo) for p in checks.changed_paths(repo, state.get("head"))} - {None}
-        problems = [r for root in sorted(roots) for r in checks.failures(checks.stop_commands(root), root)]
-    if not problems and payload.get("request"):
-        summary = (
-            payload.get("replied_to", "(none)"),
-            payload["request"],
-            payload.get("actions") or "(none)",
-            payload.get("final") or "",
-        )
-        problems = ["Not finished: " + gap for gap in checks.review_completion(*summary)]
-    if problems and state.get("blocks", 0) < checks.MAX_STOP_BLOCKS:
-        state["blocks"] = state.get("blocks", 0) + 1
-        checks.save_state(session_id, state)
-        return {
-            "decision": "continue",
-            "reason": "The work is not done (CLAUDE.md, Done means proven). Fix the cause, or tell the user why you can't:\n\n"
-            + "\n\n".join(problems),
-        }
-    state.update(fingerprint=checks.tree_fingerprint(repo), blocks=0)
-    checks.save_state(session_id, state)
-    if problems:
-        return {
-            "decision": "final",
-            "reason": "Stop checks still fail after the agent's retry; it stopped with them open. Tell the user:\n\n"
-            + "\n\n".join(problems),
-        }
-    return {}
+    def read_turn():
+        turn = payload["turn"]
+        if not turn:
+            return None
+        actions = [checks.describe_action(action["tool"], action["target"]) for action in turn["actions"]]
+        return checks.Turn(turn["repliedTo"], turn["request"], actions, turn["final"])
+
+    verdict = checks.evaluate_stop(payload["session_id"], read_turn, waiting=False)
+    return verdict and {"decision": verdict.decision, "reason": verdict.reason}
 
 
 def main():

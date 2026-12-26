@@ -1,0 +1,70 @@
+"""Tests the stop decision in checks.py: when a turn may end, and which gaps send the agent back."""
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+import checks
+
+REVIEW = "Skill: code-review"
+EDIT = "Edit: /repo/app.py"
+COMMIT = "Bash: cd /repo && git commit -qm x"
+
+
+def turn(*actions, request="add it"):
+    return checks.Turn("", request, list(actions), "done")
+
+
+class MissingReviewTest(unittest.TestCase):
+    def test_review_rule(self):
+        cases = [
+            ("never reviewed", turn(EDIT, COMMIT), True),
+            ("reviewed", turn(EDIT, REVIEW), False),
+            ("commit after the review", turn(EDIT, REVIEW, COMMIT), True),
+            ("fixes reviewed", turn(EDIT, REVIEW, EDIT, REVIEW), False),
+            ("fixes of the second review", turn(EDIT, REVIEW, EDIT, REVIEW, EDIT), False),
+            ("prose after the review", turn(EDIT, REVIEW, "Edit: /repo/STATE.md"), False),
+            ("the user ran the review", turn(EDIT, request="/code-review main"), False),
+        ]
+        for name, judged, missing in cases:
+            with self.subTest(name):
+                self.assertEqual(bool(checks.missing_review(judged, checks.MIN_REVIEWED_LINES)), missing)
+
+    def test_trivial_change_needs_no_review(self):
+        self.assertEqual(checks.missing_review(turn(EDIT), checks.MIN_REVIEWED_LINES - 1), [])
+
+
+class EvaluateStopTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.repo = directory.name
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        subprocess.run(["git", "-C", self.repo, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        self.session = f"test-checks-{os.getpid()}"
+        self.addCleanup(lambda: os.unlink(checks.state_path(self.session)))
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+
+    def judge(self, waiting=False, gaps=()):
+        with mock.patch.object(checks, "review_completion", return_value=list(gaps)):
+            return checks.evaluate_stop(self.session, lambda: turn(EDIT), waiting)
+
+    def test_unchanged_repo_ends(self):
+        self.assertIsNone(self.judge(gaps=["never asked"]))
+
+    def test_background_work_defers_the_verdict(self):
+        pathlib.Path(self.repo, "a.py").write_text("x = 1\n" * checks.MIN_REVIEWED_LINES)
+        self.assertIsNone(self.judge(waiting=True))
+        self.assertEqual(self.judge().decision, "retry")
+
+    def test_one_retry_then_gives_up(self):
+        pathlib.Path(self.repo, "notes.md").write_text("changed")
+        self.assertEqual(self.judge(gaps=["gap"]).decision, "retry")
+        self.assertEqual(self.judge(gaps=["gap"]).decision, "give_up")
+        self.assertIsNone(self.judge(gaps=["gap"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
