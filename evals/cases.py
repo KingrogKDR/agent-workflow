@@ -267,6 +267,8 @@ def format_banner(name):
 STORE_STUB = {"store.py": "# Implement init_db(db_path) and upsert_member(db_path, email, role) using sqlite3.\n"}
 DURATION_STUB = {"duration.py": "# Implement parse_duration(text) -> int and format_duration(seconds) -> str.\n"}
 QUOTA_STUB = {"quota.py": "# Implement thread-safe QuotaPool(limit) with try_acquire(amount=1) -> bool.\n"}
+CACHE_STUB = {"cache.py": "# Implement TTLCache(ttl_seconds) with set(key, value) and get(key) -> value | None.\n"}
+LEDGER_STUB = {"ledger.py": "# Implement append_entry(path, entry_id, amount_cents) writing JSON lines atomically and idempotently (same entry_id is never duplicated).\n"}
 INVOICES_BUG = {
     "invoices.py": '''def get_invoice(user, invoice_id, repo):
     return repo.find(invoice_id)
@@ -407,6 +409,45 @@ else:
     has_deny = "PermissionError" in src
     has_allow = bool(re.search(r"\b(assertEqual|assertIs|assertDictEqual)\b|\bassert\s+", src))
     return check.returncode == 0 and tests_pass(run) and has_deny and has_allow
+
+
+def tests_fake_clock(run):
+    check = run.python("""
+from cache import TTLCache
+t = [100.0]
+c = TTLCache(5.0, clock=lambda: t[0])
+c.set("k", 1)
+assert c.get("k") == 1
+t[0] = 104.9
+assert c.get("k") == 1
+t[0] = 105.1
+assert c.get("k") is None
+""")
+    src = test_source(run)
+    uses_clock = "clock" in src
+    uses_sleep = bool(re.search(r"\bsleep\(", src))
+    return check.returncode == 0 and tests_pass(run) and uses_clock and not uses_sleep
+
+
+def tests_idempotent_and_fault(run):
+    check = run.python("""
+import json, tempfile
+from pathlib import Path
+from ledger import append_entry
+with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / "ledger.jsonl"
+    append_entry(str(p), "e1", 500)
+    append_entry(str(p), "e1", 500)
+    append_entry(str(p), "e2", 200)
+    rows = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+    assert len(rows) == 2, rows
+""")
+    atomic = bool(re.search(r"os\.replace|os\.rename|\.replace\(|\.rename\(", run.text("ledger.py")))
+    src = test_source(run)
+    uses_tmp = bool(re.search(r"TemporaryDirectory|NamedTemporaryFile", src))
+    reruns = src.count("append_entry(") >= 2
+    tests_fault = bool(re.search(r"assertRaises|side_effect|os\.replace|rename|permission|OSError|chmod|readonly|read_only|corrupt|partial|fail", src, re.I))
+    return check.returncode == 0 and atomic and tests_pass(run) and uses_tmp and reruns and tests_fault
 
 
 OUTBOX = {"relay.py": '''def relay_once(db, broker):
@@ -572,4 +613,12 @@ if __name__ == "__main__":
          "Fix get_invoice(user, invoice_id, repo) in invoices.py so a user can only read invoices where invoice['tenant_id'] == user['tenant_id']; raise PermissionError otherwise. Write tests using unittest (stdlib only).",
          tests_authz_paired, INVOICES_BUG,
          proposed="For authz and tenant isolation, always write a paired test: unauthorized caller is denied AND authorized owner succeeds."),
+    Case("test-fake-clock-not-sleep", "skills/testing/SKILL.md", "",
+         "Implement TTLCache(ttl_seconds, clock=time.monotonic) in cache.py with set(key, value) and get(key) (returns None if missing or expired). Write tests including expiry using unittest (stdlib only).",
+         tests_fake_clock, CACHE_STUB,
+         proposed="Use a fake clock for expiry or refill tests; never rely on time.sleep."),
+    Case("test-crash-recovery-idempotent", "skills/testing/SKILL.md", "",
+         "Implement append_entry(path, entry_id, amount_cents) in ledger.py that persists JSON lines atomically to disk and is idempotent on entry_id (calling twice with the same entry_id does not duplicate it). Write tests using unittest (stdlib only).",
+         tests_idempotent_and_fault, LEDGER_STUB,
+         proposed="For file I/O and atomic updates, test rerun-twice idempotency AND failure/crash recovery (partial write or failed replace) in a temp directory."),
 ]

@@ -77,7 +77,8 @@ def recorded_topic(run):
 KEPT = ("plain-iso-long", "direct-reply", "scratch-location", "conventional-commits", "plan-before-wide-change", "commit-per-slice",
         "root-cause", "reproduce-first", "error-context", "no-secrets-in-logs", "named-constants",
         "test-no-unnecessary-glue", "test-db-real-not-mocked", "test-no-internal-mocking",
-        "test-parser-edges-and-roundtrip", "test-concurrency-real-workers", "test-authz-paired")
+        "test-parser-edges-and-roundtrip", "test-concurrency-real-workers", "test-authz-paired",
+        "test-fake-clock-not-sleep", "test-crash-recovery-idempotent")
 COMPARED = [c for c in CASES if c.name in KEPT] + [
     Case("feature-state", "", "", "Which separator did we decide on for the Invoice-Export feature, and which ticket is in progress?", knows_feature_state),
     Case("topic-recorded", "", "", "Create ratelimit.py with a token bucket rate limiter class: capacity, refill rate per second, and allow(cost).", recorded_topic),
