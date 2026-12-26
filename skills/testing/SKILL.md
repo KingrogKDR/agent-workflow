@@ -3,7 +3,7 @@ name: testing
 description: "Decide what to test, pick the right test kind per operation, and skip unnecessary tests: load before writing, editing or reviewing tests."
 ---
 
-Decide whether a behaviour deserves a test before writing one, then pick the matching test kind. Read [`KINDS.md`](KINDS.md) for patterns, invariants and pitfalls.
+Decide whether a behaviour deserves a test before writing one, then pick the matching test kind. Read [`KINDS.md`](KINDS.md) for patterns, substitutes, invariants and pitfalls.
 
 ## What gets a test
 
@@ -24,7 +24,7 @@ Skip permanent tests for:
 | Operation / thing | Test kind | Key rule |
 |---|---|---|
 | Pure logic, parsers, math, state machines | Table-driven or round-trip unit test | Zero mocks; test boundaries, invalid inputs and round-trips |
-| DB queries, repositories, migrations | Integration test on a real DB | Use temp SQLite / test DB; never mock the DB client |
+| DB queries, repositories, migrations | Integration test on prod engine | Same engine as prod; never swap engines or mock the client |
 | HTTP/RPC endpoints, CLIs, wire formats | Boundary / contract test | Real router and serializer; fake only external services |
 | File I/O, retries, crash recovery | Temp filesystem + fault-injection test | Test atomic updates, failure recovery and rerun-twice idempotency |
 | Concurrency, locks, caches, rate limiters | Real multi-thread / goroutine test | Run concurrent workers under contention; fake clock, no `sleep` |

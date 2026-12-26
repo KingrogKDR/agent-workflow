@@ -8,7 +8,15 @@ Run in-process with zero mocks. Put inputs and expected outputs in a table or lo
 
 ## DB queries, repositories, migrations
 
-Test against a real database (temp SQLite file or disposable test DB). That catches SQL syntax errors, `UNIQUE` and foreign-key constraints, transaction rollbacks, null handling and migration order. Never mock the DB client, connection or cursor. Run migrations up twice or on realistic seed rows when changing schema.
+Test against the same database engine production runs (temp SQLite only when the app uses SQLite; otherwise a lightweight setup of the prod engine — see below). That catches SQL syntax errors, `UNIQUE` and foreign-key constraints, transaction rollbacks, null handling and migration order. Never mock the DB client, connection or cursor. Run migrations up twice or on realistic seed rows when changing schema.
+
+## Lightweight substitutes for heavy resources
+
+Pick the substitute by what the test is proving:
+
+- **Domain logic above the boundary**: inject a small in-memory fake of your own interface (`AlertStore`, `ObjectStore`, `Queue`) for fast business-rule, error-path and concurrency tests. Pair it with one shared contract test suite run against both the fake and the real adapter so the fake cannot drift.
+- **Engine, query, broker or wire behaviour**: run the real engine or protocol in a lighter mode (shared container with per-test DB/schema or rolled-back transaction, embedded Postgres/`pglite`, `clickhouse-local`, `httptest.NewServer`, in-process gRPC `bufconn`, `t.TempDir`, `miniredis`/`fakeredis` for basic KV/TTL) and keep a real integration test for engine-specific features (Redis Lua/streams/cluster, broker ack/redelivery/DLQ, S3 IAM/policies).
+- **Engine swaps**: skip any substitute that mimics a different engine (SQLite for Postgres, DuckDB for ClickHouse, a plain map for Redis Lua/locks, an in-memory channel for broker delivery). If a stand-in forces production code to change or hides engine failure modes, do not use it.
 
 ## HTTP/RPC endpoints, CLIs, wire formats
 
