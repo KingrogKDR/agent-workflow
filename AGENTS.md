@@ -1,5 +1,5 @@
-Write everything a person reads in plain language (ISO 24495-1:2023): answer first, everyday words, short sentences.
+Write everything in plain language (ISO 24495-1:2023): answer first, only what the reader needs, everyday words, short sentences.
 
-Before planning or changing code or config, load the `coding` skill.
+Load the `coding` skill before planning or changing code or config.
 
 Scratch files go in `/tmp/scratch/<repo-name>/`, never the repo.

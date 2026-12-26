@@ -77,3 +77,7 @@ export function translateToolCall(
   }
   return undefined
 }
+
+export function briefedSubagent(input: Record<string, unknown>, brief: string): Record<string, unknown> {
+  return { ...input, prompt: `${stringField(input, "prompt")}\n\n${brief}` }
+}

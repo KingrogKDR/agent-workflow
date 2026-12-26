@@ -25,7 +25,7 @@ adapters/
     └── test_opencode.py
 skills/                # one folder per skill; see Skills below
 ├── CODE-STYLE.md      # coding standard every code-writing skill follows
-├── SUBAGENT-BRIEF.md  # kickoff contract every subagent brief includes
+├── SUBAGENT-BRIEF.md  # contract added to every subagent brief: by hook or plugin, by rule in Antigravity
 └── LEARNING.md        # rules, hint ladder and log formats the learning skills share
 scripts/               # tracker.py (issue tracker), review_scope.py (review setup and size gate), lint_prose.py
 evals/                 # ablate.py measures whether a rule's text changes what an agent does

@@ -8,7 +8,7 @@ Give every literal with meaning a named constant (`maxRetries`, `sessionTTL`), n
 
 ## Comments
 
-A comment says what the code cannot: a _why_, an invariant with its source, a unit or a constant's origin, an ordering assumption, or a directive a tool reads. Deferred work goes to the feature's `STATE.md` or the issue tracker, never a comment, except the approved `TODO(#<n>)` (`coding` skill, Root cause).
+Rename or restructure before explaining. A comment says what the code cannot: a _why_, an invariant with its source, a unit or a constant's origin, an ordering assumption, or a directive a tool reads. Deferred work goes to the feature's `STATE.md` or the issue tracker, never a comment, except the approved `TODO(#<n>)` (`coding` skill, Root cause).
 
 **Interface comments.** A public function, type or package whose contract goes beyond its signature gets a doc comment stating that contract: invariants, error modes, ordering, side effects, performance. A signature that says everything gets none; private helpers get none.
 
@@ -59,7 +59,7 @@ Add a third-party package only when the standard library or about 50 lines of yo
 
 ## Tests
 
-Test a behaviour only where it is definitive and must not regress: a public contract or wire format, a data migration, money, security, a fixed bug, and logic a reader cannot verify by eye (a parser, a state machine, a calculation, concurrency). Wiring, trivial code and third-party behaviour get no tests.
+Test a behaviour only where it is definitive and must not regress: a public contract or wire format, a data migration, money, security, a behaviour that is hard to revoke once shipped, a fixed bug, and logic a reader cannot verify by eye (a parser, a state machine, a calculation, concurrency). Wiring, trivial code and third-party behaviour get no tests.
 
 Breaking the behaviour fails the test; refactoring internals keeps it green. Assert error types or codes rather than message prose, and pair every "never happens" test with a "does happen" test that proves the trigger path is live.
 

@@ -19,6 +19,7 @@ Do not use `Gemini Carbon`.
 
 ## Subagent & Tool Mapping
 
+- **Briefs**: every subagent brief follows `/home/kingrog/.claude/skills/SUBAGENT-BRIEF.md`.
 - **Read-only subagents**: use `TypeName: "research"` (no network/MCP). If read-only work needs network or MCP, use `TypeName: "self"` with "do not edit files" in the brief and verify `git status` afterward.
 - **Parallel editing**: pass `Workspace: "share"` (isolated working copy sharing repo storage) or `Workspace: "branch"` (isolated clone) when sibling subagents edit or build concurrently.
 - **Parallel "foreground" calls**: launch sibling subagents together via `invoke_subagent` in one turn and wait for their replies before aggregating (no polling); resume an idle subagent with `send_message` using its `conversationId`.

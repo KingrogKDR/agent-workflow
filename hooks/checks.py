@@ -239,7 +239,8 @@ def claude_turn(transcript_path):
         entries = [json.loads(line) for line in transcript if line.strip()]
     turn_start = max(
         i for i, e in enumerate(entries)
-        if e.get("type") == "user" and not e.get("isMeta") and message_text(e["message"]["content"]).strip()
+        if e.get("type") == "user" and not e.get("isMeta")
+        and (e.get("origin") or {}).get("kind") != "task-notification" and message_text(e["message"]["content"]).strip()
     )
     replied_to = next(
         (message_text(e["message"]["content"]) for e in reversed(entries[:turn_start])
@@ -262,7 +263,7 @@ def changed_code_lines(repo, since_head):
     total = 0
     for line in run(["git", "diff", "--numstat", since_head], repo).stdout.splitlines():
         added, deleted, path = line.split("\t", 2)
-        if os.path.splitext(path)[1] in CODE_EXTENSIONS:
+        if added != "-" and os.path.splitext(path)[1] in CODE_EXTENSIONS:  # "-" marks a binary file.
             total += int(added) + int(deleted)
     for path in run(["git", "ls-files", "--others", "--exclude-standard"], repo).stdout.splitlines():
         if os.path.splitext(path)[1] in CODE_EXTENSIONS:
@@ -281,7 +282,7 @@ def missing_review(turn, changed_lines):
     """The review rule in the `coding` skill: a non-trivial change is reviewed once, and its fixes once more."""
     if changed_lines < MIN_REVIEWED_LINES:
         return []
-    reviews = [i for i, action in enumerate(turn.actions) if re.match(r"(skill|read_file): .*\bcode-review\b", action, re.I)]
+    reviews = [i for i, action in enumerate(turn.actions) if re.match(r"(skill: .*\bcode-review\b|read_file: .*/code-review/SKILL\.md)", action, re.I)]
     if not reviews and "code-review" not in turn.request:
         return [f"{changed_lines} changed code lines were never reviewed: run the `code-review` skill."]
     if reviews and len(reviews) < MAX_REVIEWS and any(is_edit(action) for action in turn.actions[reviews[-1]:]):
@@ -309,7 +310,8 @@ def snapshot(payload):
     repo = git_root(payload["cwd"])
     if repo:
         head = run(["git", "rev-parse", "HEAD"], repo).stdout.strip()
-        save_state(payload["session_id"], {"repo": repo, "fingerprint": tree_fingerprint(repo), "head": head, "blocks": 0})
+        save_state(payload["session_id"], {"repo": repo, "fingerprint": tree_fingerprint(repo), "head": head,
+                                          "code_lines": changed_code_lines(repo, head), "blocks": 0})
 
 
 def check_file(payload):
@@ -344,7 +346,7 @@ def evaluate_stop(session_id, read_turn, waiting):
         roots = {project_root(p, repo) for p in changed_paths(repo, state["head"])} - {None}
         problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
     if not problems and (turn := read_turn()):
-        problems = missing_review(turn, changed_code_lines(repo, state["head"]))
+        problems = missing_review(turn, changed_code_lines(repo, state["head"]) - state["code_lines"])
         problems += ["Not finished: " + gap for gap in review_completion(turn)]
     if problems and state["blocks"] < MAX_STOP_BLOCKS:
         state["blocks"] += 1

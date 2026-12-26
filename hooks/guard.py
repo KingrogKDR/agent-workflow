@@ -48,8 +48,9 @@ SECRET_DIRS = [os.path.expanduser(d) for d in (
     "~/.config/gh", "~/.config/glab-cli", "~/.config/gcloud", "~/.config/rclone", "~/.config/Bitwarden", "~/.mozilla",
     "~/.npmrc", "~/.config/google-chrome", "~/.config/chromium", "~/.config/BraveSoftware")]
 STRING_COMMANDS = {"echo", "printf"}  # Their words are text, not files they open.
-METADATA_COMMANDS = {"ls", "stat", "wc", "test", "[", "[[", "ln", "chmod", "touch", "mkdir", "rm"}  # They show no file's contents.
+METADATA_COMMANDS = {"ls", "stat", "wc", "test", "[", "[[", "ln", "chmod", "touch", "mkdir"}  # They show no file's contents.
 FILTERS = {"grep", "rg", "sed", "cut", "awk", "wc"}
+SECRET_NAME = re.compile(r"token|secret|passw|credential|api.?key|private", re.I)
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
 RECURSIVE_SEARCH = {"rg", "ag"}  # Recursive without a flag.
 # Per command, the options whose value is a pattern, glob, number or output rather than a file to open.
@@ -240,9 +241,9 @@ def invocations(command, cwd, captured=False):
             argv.append(token)
             continue
         substitution = bool(argv) and argv[-1].endswith("$") and token.startswith("(")
-        filtered = token == "|" and tokens[i] in FILTERS
+        piped_to = tokens[i:next(j for j in range(i, len(tokens)) if set(tokens[j]) <= SHELL_PUNCTUATION)] if token == "|" else []
         current, calls = run_simple(argv, redirects, current, pushed)
-        yield from (c for c in calls if not (prints_secrets(c[1]) and (captures[-1] or filtered)))
+        yield from (c for c in calls if not (prints_secrets(c[1]) and (captures[-1] or hides_secrets(c[1], piped_to))))
         argv, redirects = [], []
         for char in token:
             if char == "(":
@@ -256,6 +257,15 @@ def invocations(command, cwd, captured=False):
 def prints_secrets(argv):
     words = (os.path.basename(argv[0]), *operands(argv[1:]))
     return words[0] == "printenv" or any(words[:len(printer)] == printer for printer in TOKEN_PRINTERS)
+
+
+def hides_secrets(printer, piped_to):
+    """Whether the next command in the pipe keeps the printed secrets from the agent."""
+    if not piped_to or piped_to[0] not in FILTERS:
+        return False
+    if piped_to[0] == "wc":
+        return True
+    return os.path.basename(printer[0]) == "printenv" and not any(SECRET_NAME.search(word) for word in piped_to[1:])
 
 
 def strip_prefixes(argv):
@@ -296,7 +306,8 @@ def run_simple(raw, redirects, current, pushed):
     if name == "eval":
         return current, calls + list(invocations(prepare(reveal(" ".join(argv[1:]))), current))
     if argv[0].startswith(GIT_LOCATION_VARIABLES):
-        return current, calls + [(None, strip_prefixes([a for a in argv if not ASSIGNMENT.match(a)]), redirects)]
+        command = strip_prefixes([a for a in argv if not ASSIGNMENT.match(a)])
+        return current, calls + ([(None, command, redirects)] if command else [])
     return current, calls + [(current, argv, redirects)]
 
 
@@ -412,8 +423,9 @@ def check_git(directory, name, args):
     resolved = repo is not None and git(repo, "rev-parse", "--git-dir") != ""
     forced = "f" in letters or "--mirror" in longs or any(a.startswith("+") for a in args) or any(
         long.startswith("--force") and long != "--force-if-includes" for long in longs)
-    if sub == "push" and forced and resolved and (branch := forced_default_branch(repo, args, longs)):
-        found.append(deny(f"force-push to the default branch `{branch}` rewrites shared history"))
+    deletes = "--delete" in longs or "d" in letters or any(a.startswith(":") for a in args)
+    if sub == "push" and (forced or deletes) and resolved and (branch := forced_default_branch(repo, args, longs)):
+        found.append(deny(f"force-push to or deletion of the default branch `{branch}` destroys shared history"))
     if sub == "push" and forced and not resolved:
         found.append(ask("This force-pushes from a repo the guard cannot identify: approve if it is not the default branch."))
     if is_disposable(repo):
@@ -421,12 +433,12 @@ def check_git(directory, name, args):
     return found + ([loss] if (loss := discarded_work(repo if resolved else None, sub, args, letters, longs)) else [])
 
 
-def has_changes(repo, untracked):
-    """Whether the repo has untracked files, or else tracked changes, to lose; assumed when the repo is unknown."""
+def has_changes(repo, untracked, ignored=False):
+    """Whether the repo has untracked (and `ignored`) files, or else tracked changes, to lose; assumed when the repo is unknown."""
     if repo is None:
         return True
-    lines = git(repo, "status", "--porcelain").splitlines()
-    return any(line.startswith("??") == untracked for line in lines)
+    lines = git(repo, "status", "--porcelain", *(["--ignored"] if ignored else [])).splitlines()
+    return any(line.startswith(("??", "!!")) == untracked for line in lines)
 
 
 def discarded_work(repo, sub, args, letters, longs):
@@ -437,7 +449,8 @@ def discarded_work(repo, sub, args, letters, longs):
             or (sub == "checkout" and (whole_tree or "f" in letters or "--force" in longs))
             or (sub == "restore" and whole_tree and not staged_only)) and has_changes(repo, untracked=False):
         return deny("this command discards uncommitted work")
-    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs) and has_changes(repo, untracked=True):
+    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs) and has_changes(
+            repo, untracked=True, ignored=bool(letters & {"x", "X"})):
         return deny("this command deletes untracked files")
     return None
 

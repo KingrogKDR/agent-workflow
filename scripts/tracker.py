@@ -61,7 +61,8 @@ def detect(origin):
 def main():
     root = git("rev-parse", "--show-toplevel")
     if root and (line := declared(Path(root))):
-        print(f"Declared by the repo: {line}\n{COMMON}")
+        known = next((kind for kind in CONVENTIONS if re.search(rf"\b{kind}\b", line, re.I)), None)
+        print("\n".join([f"Declared by the repo: {line}", *([CONVENTIONS[known]] if known else []), COMMON]))
         return
     origin = git("remote", "get-url", "origin")
     kind = detect(origin)

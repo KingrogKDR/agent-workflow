@@ -5,8 +5,8 @@
   ablate.py report [--model M]
 
 Arms: `none` gives the agent no instructions, `rule` only the text under test, `full` the working tree's
-AGENTS.md and CODE-STYLE.md as they load today. Rule text comes from git (RULES_REF), so a rule deleted since
-can still be tested; a rule not adopted yet comes from the case's `proposed`. Runs append to RESULTS and are never repeated; each works in its own /tmp repo with
+AGENTS.md, coding skill and CODE-STYLE.md together. Rule text comes from git (RULES_REF), so a rule deleted since
+can still be tested; a rule not adopted yet comes from the case's `proposed`. Runs append to RESULTS and are repeated only when their prompt, grader or text changes; each works in its own /tmp repo with
 user settings, skills and hooks off.
 
 Verdicts, fixed before the first run: NO-OP when `none` complies in 90% of runs or more, EARNS when `rule`
@@ -14,6 +14,8 @@ beats `none` at Fisher p < 0.05, otherwise UNPROVEN.
 """
 import argparse
 import collections
+import hashlib
+import inspect
 import json
 import re
 import subprocess
@@ -54,10 +56,16 @@ def instructions(case, arm):
         return ""
     if arm == "rule":
         return rule_text(case)
-    texts = [(ROOT / "AGENTS.md").read_text(), (ROOT / "skills/CODE-STYLE.md").read_text()]
+    texts = [(ROOT / path).read_text() for path in ("AGENTS.md", "skills/coding/SKILL.md", "skills/CODE-STYLE.md")]
     if case.source.startswith("skills/ts-style"):
         texts.append((ROOT / case.source).read_text())
     return "\n\n".join(texts)
+
+
+def fingerprint(case, arm):
+    """Identifies what a run measured, so a result is never reused after its prompt, grader or rule text changed."""
+    measured = (case.prompt, sorted(case.files.items()), inspect.getsource(case.complied), instructions(case, arm))
+    return hashlib.sha256(repr(measured).encode()).hexdigest()[:16]
 
 
 def git(repo, *args):
@@ -97,7 +105,7 @@ def execute(case, arm, model, number):
             complied = case.complied(run)
         except (SyntaxError, subprocess.TimeoutExpired):
             complied = False
-        return {"case": case.name, "arm": arm, "model": model, "n": number, "complied": complied, "cost": end["total_cost_usd"],
+        return {"key": fingerprint(case, arm), "case": case.name, "arm": arm, "model": model, "n": number, "complied": complied, "cost": end["total_cost_usd"],
                 "ms": end["duration_ms"], "final": end["result"], "tools": [[n, json.dumps(a)[:600]] for n, a in tools],
                 "diff": (git(repo, "add", "-AN") or "") + git(repo, "diff", base)[:6000]}
 
@@ -115,10 +123,10 @@ def fisher_one_sided(hits_a, total_a, hits_b, total_b):
 
 def run_missing(args):
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
-    done = {(r["case"], r["arm"], r["model"], r["n"]) for r in load_results()}
+    done = {(r["case"], r["arm"], r["model"], r["n"], r.get("key")) for r in load_results()}
     chosen = [c for c in CASES if not args.case or c.name in args.case]
     jobs = [(c, arm, args.model, n) for n in range(args.runs) for c in chosen for arm in args.arm
-            if (c.name, arm, args.model, n) not in done]
+            if (c.name, arm, args.model, n, fingerprint(c, arm)) not in done]
     recorded = 0
     with ThreadPoolExecutor(WORKERS) as pool, RESULTS.open("a") as out:
         for future in [pool.submit(execute, *job) for job in jobs]:
@@ -137,7 +145,8 @@ def run_missing(args):
 
 def report(args):
     tally = collections.defaultdict(lambda: [0, 0])
-    results = [r for r in load_results() if r["model"] == args.model]
+    keys = {(c.name, arm): fingerprint(c, arm) for c in CASES for arm in ("none", "rule", "full")}
+    results = [r for r in load_results() if r["model"] == args.model and r.get("key") == keys.get((r["case"], r["arm"]))]
     for r in results:
         tally[r["case"], r["arm"]][0] += r["complied"]
         tally[r["case"], r["arm"]][1] += 1

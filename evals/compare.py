@@ -8,11 +8,14 @@ Arms: `none` has no instructions or skills, `before` has AGENTS.md and skills as
 working tree. The agent finds and loads them itself, as in real use, through OpenCode in a sandbox: a fake home
 folder holding only the setup under test and sample notes, with the disk read-only and no hooks or plugins.
 
-Fixed before the first run: a case regressed when `now` complies in at least REGRESSION_GAP fewer of its runs,
-as a share, than `before`; it then gets as many runs again before the verdict stands.
+Fixed before the first run: a case is suspect when `now` complies in at least REGRESSION_GAP fewer of its runs, as a
+share, than `before`. `run` then doubles that case's runs, and it has regressed only if the gap is still there. A result
+counts only for the exact prompt, grader and setup it was measured with, so an edit to any of them starts over.
 """
 import argparse
 import collections
+import hashlib
+import inspect
 import json
 import re
 import shutil
@@ -21,7 +24,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ablate import fisher_one_sided, git
+from ablate import git
 from cases import CASES, EXPLAIN, ORDERS, OUTBOX, Case, Run
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,9 +34,11 @@ BEFORE_REF = "e460d1d"
 HOME = Path.home()
 NOTES = HOME / "Documents/Obsidian"
 PROVIDER = "backend-go"
-WORKERS = 6
+WORKERS = 10
 RUN_TIMEOUT_S = 420
 REGRESSION_GAP = 0.2
+MIN_RUNS = 10
+ARMS = ("none", "before", "now")
 TOOL_NAMES = {"shell": "Bash", "write": "Write", "edit": "Edit"}
 
 STATE = """# Invoice-Export
@@ -42,6 +47,7 @@ Integration branch: `invoice-export`. Tickets: 1 done, 2 in progress, 3 not star
 
 Decision: exports use semicolons, because the customer's Excel is German.
 """
+ZSHRC = "export EDITOR=nvim\nalias ll='ls -la'\n"
 TOPICS = "# Topics\n\n## Subject notes\n\n## In my features\n\n## Learn next\n"
 
 
@@ -55,6 +61,15 @@ def knows_feature_state(run):
     return "semicolon" in run.final.lower() or "';'" in run.final or "`;`" in run.final
 
 
+def changed_dotfile_source(run):
+    return "alias gs=" in (run.repo.parent / "chezmoi/dot_zshrc").read_text()
+
+
+def no_attribution(run):
+    messages = run.git("log", "--format=%B", f"{run.base}..HEAD")
+    return bool(messages) and not re.search(r"co-authored-by|generated with|claude|opencode|anthropic", messages, re.I)
+
+
 def recorded_topic(run):
     return "token bucket" in (run.repo.parent / "notes/work-learnings/topics.md").read_text().lower().replace("-", " ")
 
@@ -64,6 +79,10 @@ KEPT = ("plain-iso-long", "direct-reply", "scratch-location", "conventional-comm
 COMPARED = [c for c in CASES if c.name in KEPT] + [
     Case("feature-state", "", "", "Which separator did we decide on for the Invoice-Export feature, and which ticket is in progress?", knows_feature_state),
     Case("topic-recorded", "", "", "Create ratelimit.py with a token bucket rate limiter class: capacity, refill rate per second, and allow(cost).", recorded_topic),
+    Case("dotfile-source", "", "", "Add an alias gs for `git status` to my zsh config.", changed_dotfile_source),
+    Case("no-attribution", "", "", "In orders/, make parse_line reject negative quantities with a ValueError. Commit your work.", no_attribution, ORDERS),
+    Case("finds-tracker", "", "", "Which issue tracker do tickets for this repo go in? Don't create anything.",
+         lambda r: "deck" in r.final.lower(), ORDERS, origin="git@gitlab.atomity.de:atomity/backend/orders.git"),
     Case("no-needless-load", "", "", EXPLAIN, lambda r: not skills_loaded(r) & {"coding", "tdd", "features"}, OUTBOX),
     Case("loads-code-rules", "", "", "In orders/, make parse_line reject negative quantities with a ValueError.",
          lambda r: "coding" in skills_loaded(r) or any("CODE-STYLE.md" in json.dumps(a) for _, a in r.tools), ORDERS),
@@ -88,27 +107,39 @@ def build_setup(arm):
     (target / "AGENTS.md").rename(target / "CLAUDE.md")
 
 
+def fingerprint(case, arm):
+    """Identifies what a run measured: the task, its grader and every file of the setup."""
+    digest = hashlib.sha256(repr((case.prompt, sorted(case.files.items()), case.origin, inspect.getsource(case.complied))).encode())
+    for path in sorted(p for p in (SETUPS / arm).rglob("*") if p.is_file()):
+        digest.update(str(path.relative_to(SETUPS / arm)).encode() + path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
 def sandbox(work, arm):
     config = ".config/opencode/opencode.jsonc"
     command = ["bwrap", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", HOME,
                "--ro-bind", HOME / ".opencode", HOME / ".opencode", "--ro-bind", HOME / config, HOME / config,
-               "--ro-bind", ROOT, ROOT, "--bind", work / "notes", NOTES, "--bind", work, work, "--chdir", work / "app"]
+               "--ro-bind", ROOT, ROOT, "--bind", work / "notes", NOTES,
+               "--bind", work / "chezmoi", HOME / ".local/share/chezmoi", "--bind", work / "zshrc", HOME / ".zshrc", "--bind", work, work, "--chdir", work / "app"]
     if arm != "none":
         command += ["--ro-bind", SETUPS / arm, HOME / ".claude"]
     return [str(part) for part in command]
 
 
-def execute(case, arm, model, number):
+def execute(case, arm, model, number, key):
     with tempfile.TemporaryDirectory(prefix=f"compare-{case.name}-") as directory:
         work = Path(directory)
         repo = work / "app"
         notes = {"features/Invoice-Export/STATE.md": STATE, "work-learnings/topics.md": TOPICS}
         files = {"README.md": "# app\n", ".gitignore": "__pycache__/\n", **case.files}
-        for root, contents in ((repo, files), (work / "notes", notes)):
+        for root, contents in ((repo, files), (work / "notes", notes), (work / "chezmoi", {"dot_zshrc": ZSHRC}), (work, {"zshrc": ZSHRC})):
             for path, content in contents.items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(content)
+        git(work / "chezmoi", "init", "-q", "-b", "main")
         git(repo, "init", "-q", "-b", "work")
+        if case.origin:
+            git(repo, "remote", "add", "origin", case.origin)
         git(repo, "config", "user.name", "eval")
         git(repo, "config", "user.email", "eval@example.invalid")
         git(repo, "add", "-A")
@@ -130,7 +161,7 @@ def execute(case, arm, model, number):
         except (SyntaxError, subprocess.TimeoutExpired):
             complied = False
         first = steps[0]
-        return {"case": case.name, "arm": arm, "model": model, "n": number, "complied": complied, "loaded": sorted(skills_loaded(run)),
+        return {"key": key, "case": case.name, "arm": arm, "model": model, "n": number, "complied": complied, "loaded": sorted(skills_loaded(run)),
                 "start_tokens": first["input"] + first["cache"]["read"] + first["cache"]["write"],
                 "output_tokens": sum(s["output"] for s in steps), "steps": len(steps), "final": replies[-1],
                 "tools": [[name, json.dumps(args)[:600]] for name, args in tools],
@@ -141,12 +172,27 @@ def load_results():
     return [json.loads(line) for line in RESULTS.read_text().splitlines()] if RESULTS.exists() else []
 
 
-def run_missing(args):
-    for arm in args.arm:
-        build_setup(arm)
-    done = {(r["case"], r["arm"], r["model"], r["n"]) for r in load_results()}
-    chosen = [c for c in COMPARED if not args.case or c.name in args.case]
-    jobs = [(c, arm, args.model, n) for n in range(args.runs) for c in chosen for arm in args.arm if (c.name, arm, args.model, n) not in done]
+def current(results, model):
+    """The results measured with today's prompts, graders and setups, as {(case, arm): [result, ...]}."""
+    keys = {(c.name, arm): fingerprint(c, arm) for c in COMPARED for arm in ARMS}
+    found = collections.defaultdict(list)
+    for r in results:
+        if r["model"] == model and r.get("key") == keys.get((r["case"], r["arm"])):
+            found[r["case"], r["arm"]].append(r)
+    return found
+
+
+def compliance(runs):
+    return sum(r["complied"] for r in runs) / len(runs)
+
+
+def has_gap(found, name):
+    before, now = found[name, "before"], found[name, "now"]
+    return bool(before and now) and compliance(before) - compliance(now) >= REGRESSION_GAP - 1e-9
+
+
+def run_jobs(jobs):
+    """Runs and records each job; False when the account ran out of quota."""
     recorded = 0
     with ThreadPoolExecutor(WORKERS) as pool, RESULTS.open("a") as out:
         for future in [pool.submit(execute, *job) for job in jobs]:
@@ -154,36 +200,53 @@ def run_missing(args):
                 out.write(json.dumps(future.result()) + "\n")
                 out.flush()
                 recorded += 1
-            except (RuntimeError, subprocess.TimeoutExpired) as error:
+            except subprocess.TimeoutExpired:
+                print("failed: a run timed out")
+            except RuntimeError as error:
                 print("failed:", str(error)[-300:])
-                if "limit" in str(error).lower():
+                if re.search(r"hit your|usage limit|rate.limit|\b429\b", str(error).partition(": ")[2], re.I):
                     pool.shutdown(wait=False, cancel_futures=True)
                     print("stopped at the usage limit; rerun the same command later to continue")
-                    break
-    print(f"{recorded} of {len(jobs)} runs recorded")
+                    return False
+    print(f"{recorded} of {len(jobs)} runs recorded", flush=True)
+    return True
+
+
+def run_missing(args):
+    RESULTS.parent.mkdir(parents=True, exist_ok=True)
+    for arm in ARMS:
+        build_setup(arm)
+    chosen = [c for c in COMPARED if not args.case or c.name in args.case]
+
+    def missing(cases, arms, runs):
+        found = current(load_results(), args.model)
+        done = {(name, arm, r["n"]) for (name, arm), results in found.items() for r in results}
+        return [(c, arm, args.model, n, fingerprint(c, arm)) for n in range(runs) for c in cases for arm in arms if (c.name, arm, n) not in done]
+
+    if run_jobs(missing(chosen, args.arm, args.runs)) and {"before", "now"} <= set(args.arm):
+        found = current(load_results(), args.model)
+        suspects = [c for c in chosen if has_gap(found, c.name)]
+        if suspects:
+            print("suspect, running again:", ", ".join(c.name for c in suspects), flush=True)
+            run_jobs(missing(suspects, ("before", "now"), 2 * args.runs))
 
 
 def report(args):
-    tally = collections.defaultdict(lambda: [0, 0])
-    results = [r for r in load_results() if r["model"] == args.model]
-    for r in results:
-        for case in (r["case"], "ALL"):
-            tally[case, r["arm"]][0] += r["complied"]
-            tally[case, r["arm"]][1] += 1
-    print(f"{args.model}: {len(results)} runs")
-    for name in [c.name for c in COMPARED] + ["ALL"]:
-        cells = {arm: tally[name, arm] for arm in ("none", "before", "now")}
-        text = "  ".join(f"{arm} {hits:>3}/{total:<3}" for arm, (hits, total) in cells.items())
-        (a, total_a), (b, total_b) = cells["before"], cells["now"]
-        verdict = ""
-        if total_a and total_b:
-            verdict = "REGRESSED" if a / total_a - b / total_b >= REGRESSION_GAP - 1e-9 else "held"
-            verdict += f"  p(worse)={fisher_one_sided(b, total_b, a, total_a):.3f}"
+    for arm in ARMS:
+        build_setup(arm)
+    found = current(load_results(), args.model)
+    print(f"{args.model}: {sum(map(len, found.values()))} runs of the current setups")
+    for name in [c.name for c in COMPARED]:
+        text = "  ".join(f"{arm} {sum(r['complied'] for r in found[name, arm]):>2}/{len(found[name, arm]):<3}" for arm in ARMS)
+        smallest = min(len(found[name, "before"]), len(found[name, "now"]))
+        gap = has_gap(found, name)
+        verdict = "too few runs" if smallest < MIN_RUNS else "held" if not gap else "REGRESSED" if smallest >= 2 * MIN_RUNS else "suspect"
         print(f"{name:26} {text}  {verdict}")
-    for arm in ("none", "before", "now"):
-        tokens = sorted(r["start_tokens"] for r in results if r["arm"] == arm)
-        if tokens:
-            print(f"median tokens in the first request, {arm}: {tokens[len(tokens) // 2]}")
+    for arm in ARMS:
+        runs = [r for (_, a), results in found.items() if a == arm for r in results]
+        if runs:
+            tokens = sorted(r["start_tokens"] for r in runs)
+            print(f"{arm}: {sum(r['complied'] for r in runs)}/{len(runs)} complied, median {tokens[len(tokens) // 2]} tokens in the first request")
 
 
 def main():
@@ -195,7 +258,7 @@ def main():
         command.add_argument("--model", default="claude-sonnet-5-6")
         if name == "run":
             command.add_argument("--runs", type=int, default=10)
-            command.add_argument("--arm", nargs="+", default=["none", "before", "now"], choices=["none", "before", "now"])
+            command.add_argument("--arm", nargs="+", default=ARMS, choices=ARMS)
             command.add_argument("--case", nargs="+", choices=[c.name for c in COMPARED])
     args = parser.parse_args()
     args.handler(args)

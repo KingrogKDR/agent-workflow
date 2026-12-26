@@ -1,12 +1,13 @@
 ---
 name: features
-description: "Feature folders (spec, STATE.md, tickets): use before working on a feature or ticket, or asked about its status."
+description: "Feature folders (spec, STATE.md, tickets): use before working on a feature or ticket, or when asked about one or about the issue tracker."
 ---
 
 Each feature has one folder, `/home/kingrog/Documents/Obsidian/features/<Feature-Name>/` (Title-Case-Hyphenated, e.g. `Commitment-Utilization`), shared across repos. Refer to its files by absolute path.
 
 - `spec.md`: the only copy of the spec, never in an issue tracker.
 - `STATE.md`: what the spec and tickets don't hold: integration branch, ticket progress, decisions from conversation, deferred work, local test setup.
+- Tickets live in the issue tracker `python3 /home/kingrog/Documents/agent-workflow/scripts/tracker.py` names, run in the repo.
 - `tickets/<NN>-<slug>.md`: only when the tracker falls back to local files.
 
 ## Lifecycle

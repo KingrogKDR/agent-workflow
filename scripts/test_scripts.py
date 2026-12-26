@@ -73,6 +73,15 @@ class ReviewScopeTest(unittest.TestCase):
         self.git("switch", "-q", "main")
         self.assertIn("2 lines to review in 1 files", self.scope("main", "feat").stdout)
 
+    def test_a_renamed_file_is_reviewed(self):
+        self.commit({"old.py": "".join(f"a{n} = {n}\n" for n in range(40))})
+        self.git("switch", "-qc", "next")
+        self.git("mv", "old.py", "new.py")
+        self.commit({"new.py": "".join(f"a{n} = {n}\n" for n in range(40)) + "b = 1  # TODO later\n"})
+        output = self.scope("feat").stdout
+        self.assertIn("1 lines to review in 1 files", output)
+        self.assertIn("new.py:41: TODO", output)
+
     def test_oversized_change_is_over_the_gate(self):
         self.commit({"big.py": "x = 1\n" * 401})
         self.assertIn("over the 400-line gate", self.scope().stdout)

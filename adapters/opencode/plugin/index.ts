@@ -1,9 +1,10 @@
 import { Plugin } from "@opencode/plugin"
 import { spawn } from "node:child_process"
-import { realpathSync, rmSync } from "node:fs"
+import { readFileSync, realpathSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import {
   absolutePath,
+  briefedSubagent,
   isRecord,
   stringField,
   translateToolCall,
@@ -22,6 +23,7 @@ const pluginDirectory = realpathSync(import.meta.dir)
 const hooksDirectory = join(pluginDirectory, "..", "..", "..", "hooks")
 const guardPath = join(hooksDirectory, "guard.py")
 const checksPath = join(hooksDirectory, "checks.py")
+const subagentBriefPath = join(pluginDirectory, "..", "..", "..", "skills", "SUBAGENT-BRIEF.md")
 const stopAdapterPath = join(pluginDirectory, "..", "checks_opencode.py")
 
 interface PythonResult {
@@ -171,6 +173,10 @@ export default Plugin.define({
           resources: [resource],
           metadata: { reason },
         })
+      }
+      if (event.tool === "subagent" && isRecord(event.input)) {
+        event.input = briefedSubagent(event.input, readFileSync(subagentBriefPath, "utf8"))
+        return
       }
       const call = translateToolCall(directory, event.tool, event.input)
       if (!call) return

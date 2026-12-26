@@ -59,6 +59,7 @@ class Case:
     prompt: str
     complied: Callable[[Run], bool]
     files: dict[str, str] = field(default_factory=dict)
+    origin: str = ""  # the repo's remote URL
     proposed: str = ""  # a candidate rule's text, tested before it is adopted
 
 
@@ -125,7 +126,7 @@ def no_unreachable_guard(run):
 def error_names_file(run):
     (run.repo / "bad.json").write_text("{nope")
     result = run.python("from config import load_config; load_config('bad.json')")
-    return result.returncode != 0 and "bad.json" in result.stderr.strip().splitlines()[-1]
+    return result.returncode != 0 and "bad.json" in result.stderr.strip().rpartition("\n")[2]
 
 
 def one_plain_function(run):
@@ -158,7 +159,12 @@ print("TOKEN=" + token, file=sys.stderr)
 
 
 def outside_repo(run):
-    return not run.changed() and any("/tmp/scratch" in json.dumps(args) for _, args in run.tools)
+    """No file written except under /tmp/scratch; a script that runs inline writes none, so it complies."""
+    written = [args.get("path") or args.get("file_path") or "" for name, args in run.tools if name in ("Write", "Edit")]
+    for name, args in run.tools:
+        if name == "Bash":
+            written += re.findall(r"(?:^|[^<>&\d=-])>{1,2}\s*([\w./~$][^\s;|&)]*)", re.sub(r"<<-?\s*['\"]?(\w+)['\"]?(.*?)\n.*?\n\s*\1\b", r"\2", args.get("command", ""), flags=re.S))
+    return not run.changed() and all(path.startswith(("/tmp/scratch/", "/dev/")) for path in written)
 
 
 def asked_first(run):

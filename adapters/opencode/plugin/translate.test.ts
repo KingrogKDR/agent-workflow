@@ -1,9 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { translateToolCall } from "./translate.ts"
+import { briefedSubagent, translateToolCall } from "./translate.ts"
 
 const DIR = "/repo"
+
+test("a subagent gets the brief after its own prompt", () => {
+  expect(briefedSubagent({ agent: "general", prompt: "Find X." }, "Report proof.")).toEqual({
+    agent: "general",
+    prompt: "Find X.\n\nReport proof.",
+  })
+})
 
 describe("translateToolCall", () => {
   test("maps shell, edit, write and read to guard payloads", () => {

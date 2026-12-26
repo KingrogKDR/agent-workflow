@@ -48,10 +48,13 @@ def is_generated(head, path):
 def reviewable(diff_range, head):
     """(path, changed lines) for each file a person must read; pure renames count zero."""
     files = []
-    for entry in git("diff", "-M", "--numstat", "-z", diff_range).split("\0"):
-        if not (match := re.match(r"(\d+)\t(\d+)\t(.+)", entry)):  # Binary files and renames have no such line.
+    entries = iter(git("diff", "-M", "--numstat", "-z", diff_range).split("\0"))
+    for entry in entries:
+        if not (match := re.match(r"(\d+|-)\t(\d+|-)\t(.*)", entry, re.S)):
             continue
-        path = match[3]
+        path = match[3] or (next(entries), next(entries))[1]  # A rename lists its old and new path as the next two entries.
+        if match[1] == "-":  # A binary file.
+            continue
         if not UNREVIEWED.search(path) and not is_generated(head, path):
             files.append((path, int(match[1]) + int(match[2])))
     return files
