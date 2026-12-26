@@ -5,7 +5,7 @@
   ablate.py report [--model M]
 
 Arms: `none` gives the agent no instructions, `rule` only the text under test, `full` the working tree's
-AGENTS.md, coding skill and CODE-STYLE.md together. Rule text comes from git (RULES_REF), so a rule deleted since
+AGENTS.md, coding skill and CODE-STYLE.md together (plus targeted skill docs such as `ts-style` or `testing`). Rule text comes from git (RULES_REF), so a rule deleted since
 can still be tested; a rule not adopted yet comes from the case's `proposed`. Runs append to RESULTS and are repeated only when their prompt, grader or text changes; each works in its own /tmp repo with
 user settings, skills and hooks off.
 

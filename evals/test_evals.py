@@ -91,6 +91,8 @@ class TestsPassTest(unittest.TestCase):
             self.assertTrue(cases.tests_pass(run))
             test_file.write_text("import unittest\nfrom pricing import f\nclass T(unittest.TestCase):\n    def test_a(self): self.assertEqual(f(), 0)\n")
             self.assertFalse(cases.tests_pass(run))
+            test_file.write_text("import unittest\n")
+            self.assertFalse(cases.tests_pass(run))
 
 
 if __name__ == "__main__":
