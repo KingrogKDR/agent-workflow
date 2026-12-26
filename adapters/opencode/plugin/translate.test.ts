@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { routeToolCall, summarizeInput, translateToolCall } from "./translate.ts"
+import { translateToolCall } from "./translate.ts"
 
 const DIR = "/repo"
 
@@ -48,40 +48,5 @@ describe("translateToolCall", () => {
     expect(translateToolCall(DIR, "webfetch", { url: "https://example.com" })).toBeUndefined()
     expect(translateToolCall(DIR, "shell", "git status")).toBeUndefined()
     expect(translateToolCall(DIR, "shell", {})?.toolInput).toEqual({ command: "" })
-  })
-})
-
-describe("routeToolCall", () => {
-  test("codemode always asks, even over a translated tool", () => {
-    expect(routeToolCall("shell", true, true)).toBe("ask")
-    expect(routeToolCall("read", true, true)).toBe("ask")
-  })
-
-  test("translated tools go to the guard", () => {
-    expect(routeToolCall("shell", false, true)).toBe("guard")
-    expect(routeToolCall("glob", false, true)).toBe("guard")
-  })
-
-  test("only local no-effect tools are allowed untranslated", () => {
-    expect(routeToolCall("skill", false, false)).toBe("allow")
-    expect(routeToolCall("question", false, false)).toBe("allow")
-    expect(routeToolCall("todowrite", false, false)).toBe("allow")
-  })
-
-  test("network and spawn tools ask instead of passing", () => {
-    expect(routeToolCall("webfetch", false, false)).toBe("ask")
-    expect(routeToolCall("websearch", false, false)).toBe("ask")
-    expect(routeToolCall("task", false, false)).toBe("ask")
-    expect(routeToolCall("subagent", false, false)).toBe("ask")
-    expect(routeToolCall("execute", false, false)).toBe("ask")
-  })
-})
-
-describe("summarizeInput", () => {
-  test("serializes and truncates long inputs", () => {
-    expect(summarizeInput({ command: "ls" })).toBe('{"command":"ls"}')
-    const long = summarizeInput({ data: "x".repeat(600) })
-    expect(long.length).toBe(501)
-    expect(long.endsWith("…")).toBe(true)
   })
 })

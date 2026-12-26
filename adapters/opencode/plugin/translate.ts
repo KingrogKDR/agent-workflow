@@ -1,11 +1,6 @@
 import { homedir } from "node:os"
 import { isAbsolute, join } from "node:path"
 
-// Tools with no file, shell, network or spawn effect; everything else untranslated asks.
-export const READ_ONLY_TOOLS = new Set(["skill", "question", "todowrite"])
-
-const INPUT_SUMMARY_LIMIT = 500
-
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
@@ -81,22 +76,4 @@ export function translateToolCall(
     return { toolName: "Read", toolInput: { file_path: target }, resource: target }
   }
   return undefined
-}
-
-export type ToolRoute = "guard" | "allow" | "ask"
-
-export function routeToolCall(tool: string, codemode: boolean, translated: boolean): ToolRoute {
-  if (codemode) return "ask"
-  if (translated) return "guard"
-  return READ_ONLY_TOOLS.has(tool) ? "allow" : "ask"
-}
-
-export function summarizeInput(input: unknown): string {
-  let summary: string
-  try {
-    summary = JSON.stringify(input) ?? String(input)
-  } catch {
-    summary = String(input)
-  }
-  return summary.length > INPUT_SUMMARY_LIMIT ? `${summary.slice(0, INPUT_SUMMARY_LIMIT)}…` : summary
 }

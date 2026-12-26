@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: a safety net for personal, privacy and security risks, so the user approves only those.
+"""PreToolUse guard: stops only what is personal, security-relevant or impossible to undo.
 
 Reads the hook payload on stdin and prints a permission decision, or nothing to let the call through.
-- Asks before touching secrets, sending data off the machine, and changing the system; denies root
-  commands, which the user runs themselves.
-- Denies data loss: destructive git commands, force-pushing the default branch, `rm -r` outside a repo.
+- Asks before opening or printing secrets, and before publishing a package to a public registry.
+- Denies root commands, which the user runs themselves, and data loss: discarding uncommitted work,
+  force-pushing the default branch, `rm -r` outside a repo.
 - Notes possible shortcuts (CLAUDE.md, Root cause) to the agent without prompting the user.
 
-Commands are checked against an agent's mistakes, not deliberate evasion: the guard follows the shell
-shapes an agent writes (cd chains, subshells, heredocs, wrappers, `bash -c`) and asks when it can't.
-Data-loss rules skip /tmp, which a reboot clears.
+Everything else passes, including commands the guard cannot follow: it catches an agent's mistakes, not
+deliberate evasion. A new rule needs a real incident behind it. Data-loss rules skip /tmp, which a reboot clears.
 """
 import fnmatch
 import json
@@ -19,7 +18,6 @@ import shlex
 import subprocess
 import sys
 
-SKIP_HOOKS = "--no-" + "verify"
 SHELL_PUNCTUATION = set(";&|()<>")
 REDIRECTS = {"<", ">", ">>", "<<", "<<<", ">&", "<&", "&>", "&>>", ">|", "<>"}
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?^[ \t]*\2[ \t]*$", re.S | re.M)
@@ -29,13 +27,6 @@ ELEVATORS = {"sudo", "doas", "pkexec", "su", "run0"}
 WRAPPERS = {"env", "command", "builtin", "time", "nice", "nohup", "exec", "timeout", "stdbuf"} | ELEVATORS
 WRAPPER_OPTIONS_WITH_VALUE = {"-u", "-g", "-n", "-s", "-k", "-C", "-D"}
 SHELLS = {"bash", "sh", "zsh", "fish", "dash"}
-RUNNER_OPTIONS_WITH_VALUE = {
-    "xargs": {"-I", "-n", "-P", "-d", "-L", "-s", "-E", "-a", "--max-args", "--max-procs", "--delimiter", "--max-lines",
-              "--max-chars", "--eof", "--arg-file", "--replace", "--process-slot-var"},
-    "parallel": {"-j", "-P", "-n", "-N", "-L", "-I", "-d", "-S", "-a", "--jobs", "--max-args", "--arg-file", "--delimiter"},
-    "watch": {"-n", "--interval"},
-}
-RUNNER_FLAGS = {"--", "--null", "--verbose", "--no-run-if-empty", "--interactive", "--exit", "--open-tty", "--show-limits", "--differences", "--no-title"}
 FIND_ACTIONS = {"-exec", "-execdir", "-ok", "-okdir"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SHORT_CLUSTER = re.compile(r"^-[a-zA-Z]+$")
@@ -43,24 +34,22 @@ COMMIT_SHORT_WITH_VALUE = "mFcCt"
 COMMIT_LONG_WITH_VALUE = {"--message", "--file", "--reuse-message", "--reedit-message", "--template", "--author", "--date", "--trailer", "--fixup", "--squash", "--cleanup"}
 GIT_LOCATION_VARIABLES = ("GIT_DIR=", "GIT_WORK_TREE=")
 INERT = {"$": "\x01", "`": "\x02"}
-SCRATCH = "/tmp/"
+DISPOSABLE = ("/tmp/", os.path.expanduser("~/.cache/"))
+VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+LITERAL_ASSIGNMENT = re.compile(r"(?:^|[\s;&|(])(\w+)=(?:\"([^\"$`]*)\"|'([^']*)'|([^\s;&|()$`\"']+))(?=[\s;&|)]|$)")
+TEMPORARY_ASSIGNMENT = re.compile(r"(?:^|[\s;&|(])(\w+)=\"?\$\(\s*mktemp\b")
 
 SECRET_FILE = re.compile(
-    r"(^|/)(\.env(\.(?![\w.-]*\b(example|sample|template|dist)\b)[\w.-]+)?|\.netrc|\.git-credentials|\.pgpass|\.npmrc"
-    r"|\.pypirc|\.vault-token|\.secrets|credentials(\.(json|ya?ml|toml|ini|csv|txt|xml|conf))?"
+    r"(^|/)(\.env(\.(?![\w.-]*\b(example|sample|template|dist)\b)[\w.-]+)?|\.netrc|\.git-credentials|\.pgpass"
+    r"|\.pypirc|\.vault-token|\.secrets|credentials\.(json|ya?ml|toml|ini|csv|txt|xml|conf)"
     r"|secrets?\.(ya?ml|json|toml|env)|service[-_]account[\w.-]*\.json|[\w.-]*\.token|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]+\.(pem|p12|pfx|key|kdbx))$|^/proc/[^/]+/environ$")
 SECRET_DIRS = [os.path.expanduser(d) for d in (
     "~/.ssh", "~/.gnupg", "~/.aws", "~/.azure", "~/.kube", "~/.docker", "~/.password-store", "~/.local/share/keyrings",
     "~/.config/gh", "~/.config/glab-cli", "~/.config/gcloud", "~/.config/rclone", "~/.config/Bitwarden", "~/.mozilla",
-    "~/.config/google-chrome", "~/.config/chromium", "~/.config/BraveSoftware")]
-REMOTE_TOOLS = {"ssh", "scp", "sftp", "nc", "ncat", "netcat", "socat", "telnet", "ftp", "rclone"}
-FORGE_SENSITIVE_VERBS = {
-    "create", "edit", "update", "comment", "note", "close", "reopen", "merge", "review", "approve", "revoke", "ready",
-    "lock", "unlock", "delete", "transfer", "upload", "fork", "rename", "archive", "unarchive", "sync", "set", "run",
-    "rerun", "cancel", "enable", "disable", "add", "token", "login", "logout", "setup-git", "update-branch", "pin", "unpin",
-    "rebase", "subscribe", "unsubscribe", "retry", "trigger", "play", "refresh"}
-FORGE_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname", "-X", "--method"}
+    "~/.npmrc", "~/.config/google-chrome", "~/.config/chromium", "~/.config/BraveSoftware")]
 STRING_COMMANDS = {"echo", "printf"}  # Their words are text, not files they open.
+METADATA_COMMANDS = {"ls", "stat", "wc", "test", "[", "[[", "ln", "chmod", "touch", "mkdir", "rm"}  # They show no file's contents.
+FILTERS = {"grep", "rg", "sed", "cut", "awk", "wc"}
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
 RECURSIVE_SEARCH = {"rg", "ag"}  # Recursive without a flag.
 # Per command, the options whose value is a pattern, glob, number or output rather than a file to open.
@@ -71,27 +60,9 @@ NON_FILE_OPTIONS = {
     **dict.fromkeys(PATTERN_FIRST, SEARCH_VALUES),
     "find": {"-name", "-iname", "-path", "-ipath", "-regex", "-iregex", "-wholename", "-iwholename", "-lname", "-ilname"},
 }
-CURL_PROXY_OPTIONS = {"--proxy", "--proxy1.0", "--preproxy", "--socks4", "--socks4a", "--socks5", "--socks5-hostname"}
-WGET_SHORT_WITH_VALUE = set("oaiBtOTwPUlARDIXQGn")  # -n takes the rest of its cluster (-nH, -nc).
-TRANSFER_OPTIONS_WITH_VALUE = {
-    "curl": {"-o", "--output", "-b", "--cookie", "-c", "--cookie-jar", "-A", "--user-agent", "-H", "--header", "-e",
-             "--referer", "-u", "--user", "-w", "--write-out", "-K", "--config", "--cacert", "--cert", "-E", "--key",
-             "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form", "--json", "-T",
-             "--upload-file", "-X", "--request"},
-    "wget": {"-O", "--output-document", "-o", "--output-file", "-a", "--append-output", "-P", "--directory-prefix",
-             "-U", "--user-agent", "--header", "--referer", "--user", "--password", "--post-data", "--post-file",
-             "--body-data", "--body-file", "--method"},
-}
-HOSTNAME = re.compile(r"^[\w-]+(\.[\w-]+)+(:\d+)?(/|$)")
-LOCAL_URL = re.compile(r"^(https?://)?(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?(/|$)")
-PUBLISHING = {("npm", "publish"), ("npm", "login"), ("npm", "adduser"), ("npm", "token"), ("pnpm", "publish"),
-              ("yarn", "publish"), ("bun", "publish"), ("cargo", "publish"), ("cargo", "login"), ("docker", "push"),
-              ("docker", "login"), ("podman", "push"), ("twine", "upload"), ("gem", "push"), ("uv", "publish")}
-PACKAGE_QUERY_LETTERS = {"s", "i", "l", "g", "p", "q"}
-GLOBAL_INSTALL_VERBS = {"install", "i", "add", "uninstall", "un", "remove", "rm", "update", "up", "upgrade", "link"}
-SYSTEM_PACKAGE_VERBS = GLOBAL_INSTALL_VERBS | {"purge", "dist-upgrade", "full-upgrade", "autoremove", "del", "reinstall", "erase"}
-SYSTEMCTL_READ_VERBS = {"status", "show", "cat", "help", "is-active", "is-enabled", "is-failed", "is-system-running",
-                        "list-units", "list-unit-files", "list-timers", "list-sockets", "list-dependencies", "list-jobs"}
+PUBLISHING = {("npm", "publish"), ("pnpm", "publish"), ("yarn", "publish"), ("bun", "publish"), ("cargo", "publish"),
+              ("twine", "upload"), ("gem", "push"), ("uv", "publish")}
+TOKEN_PRINTERS = {("gh", "auth", "token"), ("glab", "config", "get", "token"), ("git", "credential", "fill")}
 
 PROSE_EXTENSIONS = {".md", ".txt", ".rst"}
 UNLINKED_TODO = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b(?!\(#\d+\)|\(https?://)")
@@ -135,9 +106,9 @@ def git(cwd, *args):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def in_scratch(path):
-    """True for a path under SCRATCH, which a reboot clears, so losing it costs nothing."""
-    return path is not None and (os.path.realpath(path) + "/").startswith(SCRATCH)
+def is_disposable(path):
+    """True for a path a reboot clears or a tool rebuilds, so losing it costs nothing."""
+    return path is not None and (os.path.realpath(path) + "/").startswith(DISPOSABLE)
 
 
 def is_secret(path):
@@ -170,11 +141,19 @@ def default_branches(repo):
     return {"main", "master", git(repo, "config", "--get", "init.defaultBranch")} - {""}
 
 
+def expand_assigned(command):
+    """Replaces variables the command itself sets to a literal, or to a `mktemp` path, so later uses can be judged."""
+    values = {name: "/tmp/mktemp" for name in TEMPORARY_ASSIGNMENT.findall(command)}
+    for name, *spellings in LITERAL_ASSIGNMENT.findall(command):
+        values[name] = "".join(spellings)
+    return VARIABLE.sub(lambda m: values.get(m.group(1) or m.group(2), m.group(0)), command)
+
+
 def check_command(command, cwd):
     try:
-        calls = list(invocations(prepare(command), cwd))
-    except ValueError:
-        decide("ask", "The guard could not parse this command, so it cannot check it: approve only if it is safe.")
+        calls = list(invocations(expand_assigned(prepare(command)), cwd))
+    except ValueError:  # Unbalanced quoting, which the shell itself rejects or a heredoc shape the lexer misreads.
+        return
     decisions = [d for call in calls for d in check_call(*call)]
     for wanted in ("deny", "ask"):
         reasons = [reason for decision, reason in decisions if decision == wanted]
@@ -235,18 +214,19 @@ def substitutions(word):
     return scripts
 
 
-def invocations(command, cwd):
+def invocations(command, cwd, captured=False):
     """Yields (directory, argv, redirect targets) for each simple command, following cd, pushd, popd, subshells,
     substitutions and shell -c scripts.
 
     The directory becomes None once a cd target can't be resolved (a variable, `cd -`, a missing path),
-    so checks fail closed instead of judging the wrong place.
+    so checks fail closed instead of judging the wrong place. `captured` marks a substitution's script, whose
+    output goes to the outer command instead of the agent.
     """
     lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = ""
     tokens = list(lexer) + [";"]
-    current, subshells, pushed, argv, redirects, i = cwd, [], [], [], [], 0
+    current, subshells, captures, pushed, argv, redirects, i = cwd, [], [captured], [], [], [], 0
     while i < len(tokens):
         token = tokens[i]
         i += 1
@@ -256,17 +236,26 @@ def invocations(command, cwd):
             continue
         if not set(token) <= SHELL_PUNCTUATION:
             for script in substitutions(token):
-                yield from invocations(script, current)
+                yield from invocations(script, current, captured=True)
             argv.append(token)
             continue
+        substitution = bool(argv) and argv[-1].endswith("$") and token.startswith("(")
+        filtered = token == "|" and tokens[i] in FILTERS
         current, calls = run_simple(argv, redirects, current, pushed)
-        yield from calls
+        yield from (c for c in calls if not (prints_secrets(c[1]) and (captures[-1] or filtered)))
         argv, redirects = [], []
         for char in token:
             if char == "(":
                 subshells.append(current)
+                captures.append(captures[-1] or substitution)
             elif char == ")" and subshells:
                 current = subshells.pop()
+                captures.pop()
+
+
+def prints_secrets(argv):
+    words = (os.path.basename(argv[0]), *operands(argv[1:]))
+    return words[0] == "printenv" or any(words[:len(printer)] == printer for printer in TOKEN_PRINTERS)
 
 
 def strip_prefixes(argv):
@@ -353,8 +342,6 @@ def operands(args):
 def check_call(directory, argv, redirects):
     if not argv:
         return []
-    if "$" in argv[0]:
-        return [ask(f"The command name `{argv[0]}` is a variable, so the guard cannot tell what runs: approve only if it is safe.")]
     name, args = os.path.basename(argv[0]), argv[1:]
     found = []
     files = file_words(name, args)
@@ -366,15 +353,18 @@ def check_call(directory, argv, redirects):
         roots = [p for w in files if not w.startswith("-") and (p := resolve(directory, w))] or [directory]
         if any(holds_secrets(root) for root in roots):
             found.append(ask(f"`{name}` searches a folder that holds secrets: approve only if exposing them is intended."))
-    if runs_git_or_shell(name, args):
-        found.append(ask(f"`{name}` runs git or a shell the guard cannot follow: approve only if it is safe."))
+    words = (name, *operands(args))
+    if name != "printenv" and prints_secrets(argv):
+        found.append(ask(f"`{' '.join(words[:3])}` prints a login token: approve only if exposing it is intended."))
+    if words[:2] in PUBLISHING:
+        found.append(ask(f"`{name} {words[1]}` publishes a package publicly, which cannot be undone: approve if it is intended."))
     check = COMMAND_CHECKS.get(name)
     return found + (check(directory, name, args) if check else [])
 
 
 def file_words(name, args):
     """The words a command may open as files: not text, patterns, globs or counts."""
-    if name in STRING_COMMANDS:
+    if name in STRING_COMMANDS | METADATA_COMMANDS:
         return []
     if name == "find":
         return find_file_words(args)
@@ -384,7 +374,7 @@ def file_words(name, args):
         if skip or option in values:
             skip = not skip and "=" not in arg and option in values
             continue
-        words.append(arg.split("=", 1)[-1])
+        words.append(arg.split("=", 1)[-1].lstrip("@"))  # curl uploads `@file` and `name=@file`.
     if name in PATTERN_FIRST and not {"-e", "-f", "--regexp", "--file"} & set(args):
         pattern = next((i for i, w in enumerate(words) if not w.startswith("-")), None)
         words = [w for i, w in enumerate(words) if i != pattern]
@@ -413,60 +403,41 @@ def holds_secrets(path):
     return bool(full) and any(d.startswith(full.rstrip("/") + "/") for d in SECRET_DIRS)
 
 
-def runs_git_or_shell(name, args):
-    """True when xargs, parallel, watch or find runs git or a shell, which the guard cannot follow."""
-    if name == "find":
-        starts = [i + 1 for i, a in enumerate(args) if a in FIND_ACTIONS]
-    elif name in RUNNER_OPTIONS_WITH_VALUE:
-        starts, i = [], 0
-        while i < len(args) and args[i].startswith("-"):
-            option = args[i]
-            unknown_long = option.startswith("--") and "=" not in option and option not in RUNNER_FLAGS
-            if option in RUNNER_OPTIONS_WITH_VALUE[name]:
-                i += 2
-            elif unknown_long and i + 1 < len(args) and not args[i + 1].startswith("-"):
-                starts.append(i + 1)  # The next word is the command, or this option's value: check it, then scan on.
-                i += 2
-            else:
-                i += 1
-        starts.append(i)
-    else:
-        return False
-    commands = [strip_prefixes(args[start:])[:1] for start in starts]
-    return any(os.path.basename(c[0]) in SHELLS | {"git"} for c in commands if c)
-
-
 def check_git(directory, name, args):
     repo, sub, args = parse_git(directory, [name, *args])
     if sub is None:
         return []
     letters, longs = options(args, COMMIT_SHORT_WITH_VALUE, COMMIT_LONG_WITH_VALUE) if sub == "commit" else options(args)
     found = []
-    if sub in ("push", "send-email") or (sub == "lfs" and args[:1] == ["push"]):
-        found.append(ask("This sends commits off the machine: approve if they should go to the remote."))
-    if sub == "credential":
-        found.append(ask("This reads or stores git credentials: approve only if it is intended."))
-    if SKIP_HOOKS in longs or (sub == "commit" and "n" in letters):
-        found.append(deny(f"{SKIP_HOOKS} skips the repo's hooks, which may scan for secrets"))
     resolved = repo is not None and git(repo, "rev-parse", "--git-dir") != ""
     forced = "f" in letters or "--mirror" in longs or any(a.startswith("+") for a in args) or any(
         long.startswith("--force") and long != "--force-if-includes" for long in longs)
     if sub == "push" and forced and resolved and (branch := forced_default_branch(repo, args, longs)):
         found.append(deny(f"force-push to the default branch `{branch}` rewrites shared history"))
-    if in_scratch(repo):
+    if sub == "push" and forced and not resolved:
+        found.append(ask("This force-pushes from a repo the guard cannot identify: approve if it is not the default branch."))
+    if is_disposable(repo):
         return found
-    return found + ([loss] if (loss := discarded_work(sub, args, letters, longs)) else [])
+    return found + ([loss] if (loss := discarded_work(repo if resolved else None, sub, args, letters, longs)) else [])
 
 
-def discarded_work(sub, args, letters, longs):
+def has_changes(repo, untracked):
+    """Whether the repo has untracked files, or else tracked changes, to lose; assumed when the repo is unknown."""
+    if repo is None:
+        return True
+    lines = git(repo, "status", "--porcelain").splitlines()
+    return any(line.startswith("??") == untracked for line in lines)
+
+
+def discarded_work(repo, sub, args, letters, longs):
     paths = {os.path.normpath(a) for a in args if not a.startswith("-")}
     whole_tree = bool(paths & {".", ".."}) or ":/" in args
     staged_only = ("--staged" in longs or "S" in letters) and not ("--worktree" in longs or "W" in letters)
     if ((sub == "reset" and "--hard" in longs)
             or (sub == "checkout" and (whole_tree or "f" in letters or "--force" in longs))
-            or (sub == "restore" and whole_tree and not staged_only)):
+            or (sub == "restore" and whole_tree and not staged_only)) and has_changes(repo, untracked=False):
         return deny("this command discards uncommitted work")
-    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs):
+    if sub == "clean" and ("f" in letters or "--force" in longs) and not ("n" in letters or "--dry-run" in longs) and has_changes(repo, untracked=True):
         return deny("this command deletes untracked files")
     return None
 
@@ -508,145 +479,19 @@ def check_rm(directory, name, args):
     for target in operands(args):
         path = resolve(directory, target)
         if path is None:
-            return [ask(f"`rm -r {target}`: the guard cannot tell what this deletes: approve only if it is safe.")]
+            if re.match(r"^\$\{?\w+\}?/", target):
+                return [ask(f"`rm -r {target}` deletes from the filesystem root if that variable is empty: approve only if it is set.")]
+            continue
         top = repo_top(path)
         inside_repo = top and os.path.realpath(path).startswith(top + "/")
-        if not (in_scratch(path) or inside_repo):
+        if not (is_disposable(path) or inside_repo):
             return [deny(f"`rm -r {target}` deletes data outside a repo or /tmp")]
-    return []
-
-
-def check_permissions(directory, name, args):
-    words = [a for a in args if not (a.startswith("--") or re.match(r"^-[RvcfhHLP]+$", a))]
-    targets = words[1:]  # The first word is the mode or owner, even one like `-x`.
-    for target in targets:
-        path = resolve(directory, target)
-        if path is None or not (in_scratch(path) or repo_top(path)):
-            return [ask(f"`{name}` changes permissions outside a repo or /tmp: approve only if it is intended.")]
-    return []
-
-
-def uses_proxy(name, args):
-    """A proxy is another machine in the path: curl's options naming one (-x alone, attached or clustered), or
-    any wget `-e` setting, which can set a proxy in more spellings than are worth parsing."""
-    if name == "curl":
-        return any(a.split("=", 1)[0] in CURL_PROXY_OPTIONS or re.match(r"^-x\S", a)
-                   or (SHORT_CLUSTER.match(a) and "x" in a[1:]) for a in args)
-    return any(wget_sets_option(a) for a in args)
-
-
-def wget_sets_option(arg):
-    """`--execute` or an abbreviation of it, or `-e` in a short cluster before any letter that takes a value."""
-    option = arg.split("=", 1)[0]
-    if option.startswith("--"):
-        return len(option) >= len("--exe") and "--execute".startswith(option)
-    for letter in arg[1:] if arg.startswith("-") else "":
-        if letter == "e":
-            return True
-        if letter in WGET_SHORT_WITH_VALUE:
-            return False
-    return False
-
-
-def to_local_host(name, args):
-    """True when every host curl or wget would reach is this machine; option values like `-o out.json` aren't hosts."""
-    if uses_proxy(name, args):
-        return False
-    values, words, skip = TRANSFER_OPTIONS_WITH_VALUE[name], [], False
-    for arg in args:
-        if skip:
-            skip = False
-        elif arg.startswith("-"):
-            skip = arg in values or bool(SHORT_CLUSTER.match(arg) and "-" + arg[-1] in values)
-        else:
-            words.append(arg)
-    hosts = [w for w in words if "://" in w or LOCAL_URL.match(w) or HOSTNAME.match(w)]
-    return bool(hosts) and all(LOCAL_URL.match(h) for h in hosts)
-
-
-def check_curl(directory, name, args):
-    if to_local_host(name, args):
-        return []
-    for i, arg in enumerate(args):
-        method = args[i + 1] if arg in ("-X", "--request") and i + 1 < len(args) else arg[2:] if arg.startswith("-X") else ""
-        sends = (
-            (method and method.upper() not in ("GET", "HEAD"))
-            or arg in ("-d", "-F", "-T")
-            or arg.startswith(("--data", "--form", "--upload-file", "--json"))
-            or (SHORT_CLUSTER.match(arg) and set(arg[1:]) & {"d", "F", "T"})
-        )
-        if sends:
-            return [ask("curl sends data off the machine: approve if it should go to that host.")]
-    return []
-
-
-def check_wget(directory, name, args):
-    if to_local_host(name, args):
-        return []
-    for arg in args:
-        method = arg.split("=", 1)[1] if arg.startswith("--method=") else ""
-        if arg.startswith(("--post-data", "--post-file", "--body-data", "--body-file")) or (method and method.upper() != "GET"):
-            return [ask("wget sends data off the machine: approve if it should go to that host.")]
-    return []
-
-
-def check_remote(directory, name, args):
-    if name == "rsync" and not any(re.match(r"^([\w.@-]+:|rsync://)", a) for a in operands(args)):
-        return []
-    return [ask(f"`{name}` connects to another machine: approve if this host and transfer are intended.")]
-
-
-def check_forge(directory, name, args):
-    words = [a for i, a in enumerate(args) if not a.startswith("-") and not (i and args[i - 1] in FORGE_OPTIONS_WITH_VALUE)]
-    if words[:1] == ["api"]:
-        for i, arg in enumerate(args):
-            method = args[i + 1] if arg in ("-X", "--method") and i + 1 < len(args) else arg.split("=", 1)[1] if arg.startswith("--method=") else ""
-            if (method and method.upper() != "GET") or arg in ("-f", "-F") or arg.startswith(("--field", "--raw-field", "--input")):
-                return [ask(f"`{name} api` writes to the forge: approve if this change should be published.")]
-        return []
-    if len(words) >= 2 and words[1] in FORGE_SENSITIVE_VERBS:
-        return [ask(f"`{name} {words[0]} {words[1]}` publishes or touches credentials: approve if it is intended.")]
     return []
 
 
 def check_elevated(directory, name, args):
     return [("deny", f"Blocked by guard: the user runs root commands (`{name}`) themselves. "
                      "Give them the exact command to run, and continue once they confirm it ran.")]
-
-
-def check_system_packages(directory, name, args):
-    letters, longs = options(args)
-    queries = {"--search", "--info", "--list", "--groups", "--print", "--query"}
-    clusters = [set(a[1:]) for a in args if SHORT_CLUSTER.match(a)]
-    mutates = (
-        any(c & {"U", "R", "D"} or ("S" in c and not (c - {"S"} and c - {"S"} <= PACKAGE_QUERY_LETTERS)) for c in clusters)
-        or ({"--sync", "--remove", "--upgrade", "--database"} & longs and not queries & longs)
-        or (name != "pacman" and not clusters and not longs)
-    )
-    return [ask(f"`{name}` changes installed packages: approve if this install or removal is intended.")] if mutates else []
-
-
-def check_global_packages(directory, name, args):
-    words, flags = operands(args), set(args)
-    if (name, words[0] if words else "") in PUBLISHING:
-        return [ask(f"`{name} {words[0]}` publishes or logs in to a registry: approve if it is intended.")]
-    global_flag = flags & {"-g", "--global", "--location=global", "--user", "--break-system-packages", "--system"}
-    installs = (
-        (name in ("npm", "pnpm", "bun", "pip", "pip3") and words[:1] and words[0] in GLOBAL_INSTALL_VERBS and global_flag)
-        or (name == "yarn" and words[:1] == ["global"])
-        or (name == "uv" and (words[:1] == ["tool"] or (words[:1] == ["pip"] and global_flag)))
-        or (name in ("cargo", "go") and words[:1] in (["install"], ["uninstall"]))
-        or (name in ("pipx", "brew", "flatpak", "snap") and words[:1] and words[0] in GLOBAL_INSTALL_VERBS | {"reinstall", "refresh", "tap", "inject"})
-        or (name in ("apt", "apt-get", "dnf", "yum", "zypper", "apk", "gem") and words[:1] and words[0] in SYSTEM_PACKAGE_VERBS)
-    )
-    return [ask(f"`{name}` installs or removes software outside the repo: approve if it is intended.")] if installs else []
-
-
-def check_systemctl(directory, name, args):
-    words = operands(args)
-    if name == "systemctl" and ("--user" in args or not words or words[0] in SYSTEMCTL_READ_VERBS):
-        return []
-    return [ask(f"`{name}` changes the running system: approve if it is intended.")]
 
 
 def check_environment_listing(directory, name, args):
@@ -663,16 +508,9 @@ def check_printenv(directory, name, args):
 
 
 COMMAND_CHECKS = {
-    "git": check_git, "rm": check_rm, "curl": check_curl, "wget": check_wget, "rsync": check_remote,
-    "gh": check_forge, "glab": check_forge, "printenv": check_printenv, "systemctl": check_systemctl,
-    **dict.fromkeys(("chmod", "chown", "chgrp"), check_permissions),
-    **dict.fromkeys(REMOTE_TOOLS, check_remote),
+    "git": check_git, "rm": check_rm, "printenv": check_printenv,
     **dict.fromkeys(ELEVATORS, check_elevated),
-    **dict.fromkeys(("pacman", "paru", "yay"), check_system_packages),
-    **dict.fromkeys(("npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "cargo", "go", "pipx", "brew", "flatpak", "snap",
-                     "apt", "apt-get", "dnf", "yum", "zypper", "apk", "gem", "docker", "podman", "twine"), check_global_packages),
     **dict.fromkeys(("export", "declare", "typeset", "set", "compgen"), check_environment_listing),
-    **dict.fromkeys(("reboot", "shutdown", "poweroff", "halt"), check_systemctl),
 }
 
 
@@ -734,7 +572,7 @@ def check_file_tool(tool_name, tool_input):
     secret_glob = tool_name == "Grep" and glob and any(SECRET_FILE.search(glob.replace("*", fill)) for fill in ("", "x"))
     if is_secret(full) or searches_secrets or secret_glob:
         decide("ask", f"{tool_name} on a secret ({path}): approve only if reading or changing it is intended.")
-    if tool_name in ("Read", "Grep") or in_scratch(path):
+    if tool_name in ("Read", "Grep") or is_disposable(path):
         return
     notes = []
     if found := shortcuts(tool_name, tool_input):

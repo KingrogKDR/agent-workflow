@@ -54,16 +54,11 @@ def evaluate(payload):
     if not out:
         return {}
     hook_out = json.loads(out).get("hookSpecificOutput") or {}
+    # Antigravity has no non-blocking note, and an advisory one is not worth a prompt, so notes are dropped.
     if "permissionDecision" in hook_out:
         return {
             "decision": hook_out["permissionDecision"],
             "reason": hook_out.get("permissionDecisionReason", ""),
-        }
-    if "additionalContext" in hook_out:
-        # Antigravity PreToolUse has no non-blocking context field, so notes surface via ask.
-        return {
-            "decision": "ask",
-            "reason": hook_out["additionalContext"],
         }
     return {}
 

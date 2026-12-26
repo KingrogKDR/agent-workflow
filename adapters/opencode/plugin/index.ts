@@ -5,9 +5,7 @@ import { join } from "node:path"
 import {
   absolutePath,
   isRecord,
-  routeToolCall,
   stringField,
-  summarizeInput,
   translateToolCall,
   type TranslatedToolCall,
 } from "./translate.ts"
@@ -70,7 +68,7 @@ function runPython(script: string, args: string[], input: string, timeoutMs: num
 
 interface GuardDecision {
   decision?: string
-  reason: string
+  reason?: string
   context?: string
 }
 
@@ -191,17 +189,6 @@ export default Plugin.define({
         })
       }
       const call = translateToolCall(directory, event.tool, event.input)
-      const route = routeToolCall(event.tool, event.codemode, call !== undefined)
-      if (route === "allow") return
-      if (route === "ask") {
-        await ask(
-          `${event.tool}: ${summarizeInput(event.input)}`,
-          event.codemode
-            ? "Code-mode execution can run shell commands the guard cannot check: approve only if it is safe."
-            : `The guard cannot check the ${event.tool} tool: approve only if it is safe.`,
-        )
-        return
-      }
       if (!call) return
       const cwd = event.tool === "shell" && isRecord(event.input) && stringField(event.input, "workdir")
         ? absolutePath(directory, stringField(event.input, "workdir"))
@@ -214,7 +201,7 @@ export default Plugin.define({
         return
       }
       if (outcome.decision === "deny") throw new Error(outcome.reason)
-      if (outcome.decision === "ask") await ask(call.resource, outcome.reason)
+      if (outcome.decision === "ask") await ask(call.resource, outcome.reason ?? "")
     })
 
     await ctx.tool.hook("execute.after", async (event) => {

@@ -45,11 +45,13 @@ def make_repo(path):
 class GuardAgyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cache = os.path.expanduser("~/.cache")  # Outside /tmp so data-loss and shortcut rules apply.
-        os.makedirs(cache, exist_ok=True)
-        cls.tmp = tempfile.TemporaryDirectory(dir=cache)
+        state = os.path.expanduser("~/.local/state")  # Outside /tmp and ~/.cache so the data-loss rules apply.
+        os.makedirs(state, exist_ok=True)
+        cls.tmp = tempfile.TemporaryDirectory(dir=state)
         cls.repo = os.path.join(cls.tmp.name, "repo")
         make_repo(cls.repo)
+        pathlib.Path(cls.repo, "tracked").write_text("work")
+        subprocess.run(["git", "-C", cls.repo, "add", "tracked"], check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -60,7 +62,7 @@ class GuardAgyTest(unittest.TestCase):
             run_guard_agy({"toolCall": {"name": "run_command", "args": {"CommandLine": "git status"}}, "cwd": self.repo}),
             {},
         )
-        ask = run_guard_agy({"toolCall": {"name": "run_command", "args": {"CommandLine": "git push"}}, "cwd": self.repo})
+        ask = run_guard_agy({"toolCall": {"name": "run_command", "args": {"CommandLine": "cat .env"}}, "cwd": self.repo})
         self.assertEqual(ask.get("decision"), "ask")
         deny = run_guard_agy(
             {"toolCall": {"name": "run_command", "args": {"CommandLine": "git reset --hard"}}, "cwd": self.repo}
@@ -81,21 +83,7 @@ class GuardAgyTest(unittest.TestCase):
             },
             "cwd": self.repo,
         })
-        self.assertEqual(single_edit.get("decision"), "ask")
-        self.assertIn("possible shortcut", single_edit.get("reason", ""))
-
-        multi_edit = run_guard_agy({
-            "toolCall": {
-                "name": "edit_file",
-                "args": {
-                    "Path": os.path.join(self.repo, "a.ts"),
-                    "Edits": [{"Target": "let x", "Replacement": "let x: any"}],
-                },
-            },
-            "cwd": self.repo,
-        })
-        self.assertEqual(multi_edit.get("decision"), "ask")
-        self.assertIn("suppression", multi_edit.get("reason", ""))
+        self.assertEqual(single_edit, {})
 
     def test_adapter_crash_fails_closed(self):
         out = run_guard_agy("not json")
