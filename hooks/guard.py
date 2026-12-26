@@ -5,7 +5,7 @@ Reads the hook payload on stdin and prints a permission decision, or nothing to 
 - Asks before opening or printing secrets, and before publishing a package to a public registry.
 - Denies root commands, which the user runs themselves, and data loss: discarding uncommitted work,
   force-pushing the default branch, `rm -r` outside a repo.
-- Notes possible shortcuts (CLAUDE.md, Root cause) to the agent without prompting the user.
+- Notes possible shortcuts (`coding` skill, Root cause) to the agent without prompting the user.
 
 Everything else passes, including commands the guard cannot follow: it catches an agent's mistakes, not
 deliberate evasion. A new rule needs a real incident behind it. Data-loss rules skip /tmp, which a reboot clears.
@@ -576,7 +576,7 @@ def check_file_tool(tool_name, tool_input):
         return
     notes = []
     if found := shortcuts(tool_name, tool_input):
-        notes.append(f"This edit adds {', '.join(found)}: a possible shortcut (CLAUDE.md, Root cause). Unless the user "
+        notes.append(f"This edit adds {', '.join(found)}: a possible shortcut (`coding` skill, Root cause). Unless the user "
                      "already approved it, stop and give them the root cause, the full fix's cost, the shortcut and its debt.")
     if outside_scope(path):
         notes.append(f"{path} is outside the approved plan's scope (.scratch/scope). If the plan was wrong, stop and "

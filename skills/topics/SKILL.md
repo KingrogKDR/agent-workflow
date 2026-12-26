@@ -1,4 +1,9 @@
-# Topics
+---
+name: topics
+description: "Record computer science concepts for the user to learn: use when work raises one."
+---
+
+The user learns the computer science behind their work. When it raises a concept missing from the index, name it in the reply and record it.
 
 Index: `/home/kingrog/Documents/Obsidian/work-learnings/topics.md`.
 

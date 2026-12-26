@@ -3,7 +3,7 @@
 My agent skills, coding standard and global agent instructions for Claude Code and Antigravity.
 
 ```text
-AGENTS.md              # global instructions: principles, and pointers to the rest
+AGENTS.md              # global instructions, at most 40 words: the rest lives in skills
 hooks/                 # shared hook logic: guard.py (the safety net, see Guard), checks.py (format, lint, test)
 adapters/
 ├── claude/
@@ -26,9 +26,7 @@ adapters/
 skills/                # one folder per skill; see Skills below
 ├── CODE-STYLE.md      # coding standard every code-writing skill follows
 ├── SUBAGENT-BRIEF.md  # kickoff contract every subagent brief includes
-├── LEARNING.md        # rules, hint ladder and log formats the learning skills share
-├── FEATURES.md        # feature folders: spec, STATE.md and their lifecycle
-└── TOPICS.md          # how learning topics are recorded
+└── LEARNING.md        # rules, hint ladder and log formats the learning skills share
 scripts/               # tracker.py (issue tracker), review_scope.py (review setup and size gate), lint_prose.py
 evals/                 # ablate.py measures whether a rule's text changes what an agent does
 ```
@@ -51,6 +49,9 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `to-tickets` | Split a spec into rolling rounds of tracer-bullet tickets and update its `Order of work` |
 | `implement` | Implement a piece of work from a spec or set of tickets |
 | `drive` | Implement a ticket with you designing the logic and writing core code while the agent navigates |
+| `coding` *auto* | Rules for any code or config change: plan, root cause, proof, commits, review |
+| `features` *auto* | Where a feature's spec, state and tickets live, and their lifecycle |
+| `topics` *auto* | Record the computer science concepts your work raises |
 | `tdd` *auto* | Build features or fix bugs test-first (red → green → refactor) |
 | `prototype` | Build a throwaway prototype to answer a design question about logic or UI |
 | `debug` *auto* | Run a structured diagnosis loop for hard bugs and performance regressions |
@@ -91,12 +92,12 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 
 ## Standards
 
-Text goes into `AGENTS.md` only when a test shows it changes what an agent does (`evals/ablate.py`). The other standards hold without it, so they are listed here, where they cost no context.
+`evals/ablate.py` tests a single rule against no rule; `evals/compare.py` tests the whole setup against an earlier one. Standards that agents already follow unprompted are listed only here, where they cost no context.
 
 | Standard | Covers | How it holds |
 |---|---|---|
 | ISO 24495-1:2023, plain language | Replies, commits, PRs, docs | Rule in `AGENTS.md` |
-| Conventional Commits 1.0.0 | Commit messages, unless a repo's history differs | Rule in `AGENTS.md`; `scripts/review_scope.py` reports breaches at review |
+| Conventional Commits 1.0.0 | Commit messages, unless a repo's history differs | Rule in the `coding` skill; `scripts/review_scope.py` reports breaches at review |
 | SemVer 2.0.0 | Version numbers | Default behaviour, tested on Sonnet |
 | RFC 3339, in UTC | Dates and times in data and logs | Default behaviour, tested on Sonnet |
 | WCAG 2.2 AA | User interfaces | Default behaviour, tested on Sonnet with one form (labels, names, language) |

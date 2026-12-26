@@ -24,7 +24,7 @@ Design **deep modules**. Use these terms exactly wherever code is designed or re
 - **Deletion test**: imagine deleting the module. Complexity that vanishes marks a pass-through; complexity that reappears across N callers marks a module earning its keep.
 - **The interface is the test surface**: callers and tests cross the same seam. Wanting to test past it means the module is the wrong shape.
 - **One adapter is a hypothetical seam; two make it real.** Add a port only when two adapters are justified (typically production and test); with one it is just indirection.
-- Hold every module, seam, option and abstraction you propose to `CLAUDE.md`'s **Valid states only**.
+- Hold every module, seam, option and abstraction you propose to the `coding` skill's **Valid states only**.
 
 ## Going deeper
 

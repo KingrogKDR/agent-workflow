@@ -24,7 +24,7 @@ Done when every section is filled.
 
 ## 2. Assess
 
-Correct only what is wrong. Set its `Kind`, then its `Pattern`, searching `mistakes.md` for earlier entries of the same `Kind`. A repeated pattern's prevention should be a check, not a habit (CLAUDE.md, Guards over prose).
+Correct only what is wrong. Set its `Kind`, then its `Pattern`, searching `mistakes.md` for earlier entries of the same `Kind`. A repeated pattern's prevention should be a check, not a habit.
 
 ## 3. Record
 

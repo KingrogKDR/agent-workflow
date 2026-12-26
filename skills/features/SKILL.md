@@ -1,4 +1,7 @@
-# Feature folders
+---
+name: features
+description: "Feature folders (spec, STATE.md, tickets): use before working on a feature or ticket, or asked about its status."
+---
 
 Each feature has one folder, `/home/kingrog/Documents/Obsidian/features/<Feature-Name>/` (Title-Case-Hyphenated, e.g. `Commitment-Utilization`), shared across repos. Refer to its files by absolute path.
 

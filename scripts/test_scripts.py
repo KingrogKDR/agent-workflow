@@ -13,24 +13,26 @@ SKILL = '---\nname: {name}\ndescription: "Does a thing."\ndisable-model-invocati
 
 
 class LintProseTest(unittest.TestCase):
-    def lint(self, body="Follow it.", agents="# Rules\n\n- **Root cause.** Fix it.\n", readme="| `demo` | Does a thing |\n"):
+    def lint(self, body="Follow it.", agents="Load `coding`.\n", readme="| `demo` | Does a thing |\n"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for path, text in {"AGENTS.md": agents, "README.md": readme, "adapters/agy/rules.md": "",
+            for path, text in {"AGENTS.md": agents, "README.md": readme + "| `coding` | Rules |\n", "adapters/agy/rules.md": "",
+                               "skills/coding/SKILL.md": SKILL.format(name="coding", body="- **Root cause.** Fix it."),
                                "skills/demo/SKILL.md": SKILL.format(name="demo", body=body)}.items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text(text)
             return lint_prose.lint(root)
 
     def test_clean_tree_passes(self):
-        self.assertEqual(self.lint("See `CLAUDE.md`'s **Root cause**."), [])
+        self.assertEqual(self.lint("See the `coding` skill's **Root cause**."), [])
 
     def test_each_defect_is_reported(self):
         cases = {
             "dead link": {"body": "[x](missing.md)"},
             "dead path": {"body": "Read `/home/kingrog/.claude/skills/GONE.md`."},
-            "no rule named": {"body": "See CLAUDE.md's **Feature state**."},
+            "no rule named": {"body": "See the `coding` skill's **Feature state**."},
             "body has": {"body": "word " * (lint_prose.MAX_BODY_WORDS + 1)},
+            "AGENTS.md has": {"agents": "word " * (lint_prose.MAX_AGENTS_WORDS + 1)},
             "always-loaded": {"agents": "word " * (lint_prose.MAX_ALWAYS_LOADED_WORDS + 1)},
             "README.md": {"readme": "| `other` | Gone |\n"},
         }

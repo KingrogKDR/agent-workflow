@@ -8,7 +8,7 @@ Give every literal with meaning a named constant (`maxRetries`, `sessionTTL`), n
 
 ## Comments
 
-A comment says what the code cannot: a _why_, an invariant with its source, a unit or a constant's origin, an ordering assumption, or a directive a tool reads. Deferred work goes to the feature's `STATE.md` or the issue tracker, never a comment, except the approved `TODO(#<n>)` (CLAUDE.md, Root cause).
+A comment says what the code cannot: a _why_, an invariant with its source, a unit or a constant's origin, an ordering assumption, or a directive a tool reads. Deferred work goes to the feature's `STATE.md` or the issue tracker, never a comment, except the approved `TODO(#<n>)` (`coding` skill, Root cause).
 
 **Interface comments.** A public function, type or package whose contract goes beyond its signature gets a doc comment stating that contract: invariants, error modes, ordering, side effects, performance. A signature that says everything gets none; private helpers get none.
 

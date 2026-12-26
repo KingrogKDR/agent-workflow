@@ -4,7 +4,7 @@ description: "Synthesize the current conversation into the feature's spec.md, wi
 disable-model-invocation: true
 ---
 
-Synthesize the conversation and your codebase understanding into the feature's `spec.md` (see [`../FEATURES.md`](../FEATURES.md)), without interviewing the user.
+Synthesize the conversation and your codebase understanding into the feature's `spec.md` (see [`../features/SKILL.md`](../features/SKILL.md)), without interviewing the user.
 
 ## 1. Explore
 

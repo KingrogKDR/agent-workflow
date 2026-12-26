@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_ALWAYS_LOADED_WORDS = 700  # AGENTS.md plus the descriptions of model-invoked skills: paid on every session
+MAX_AGENTS_WORDS = 40
+MAX_ALWAYS_LOADED_WORDS = 350  # AGENTS.md plus the descriptions of model-invoked skills: paid on every session
 MAX_DESCRIPTION_WORDS = 25
 MAX_BODY_WORDS = 400
 # Bodies over the limit when it became a check. Lower or remove an entry when its skill shrinks; never raise one.
@@ -24,15 +25,15 @@ def without_code(text):
     return re.sub(r"```.*?```", "", text, flags=re.S)
 
 
-def rule_names(agents):
-    headings = re.findall(r"^#+ (.+)$", agents, re.M)
-    return set(headings) | {label.rstrip(".") for label in re.findall(r"\*\*([^*]+)\*\*", agents)}
+def rule_names(root):
+    coding = root / "skills/coding/SKILL.md"
+    return {label.rstrip(".") for label in re.findall(r"\*\*([^*]+)\*\*", coding.read_text())} if coding.exists() else set()
 
 
 def lint(root):
     agents = (root / "AGENTS.md").read_text()
     readme = (root / "README.md").read_text()
-    rules = rule_names(agents)
+    rules = rule_names(root)
     problems, always_loaded, skills = [], len(agents.split()), {}
     ignored = {"synced", ".trash"}
     documents = [root / "AGENTS.md", root / "adapters/agy/rules.md",
@@ -46,8 +47,8 @@ def lint(root):
         for path_text in re.findall(r"/home/kingrog/(?:\.claude|Documents/agent-workflow)/[\w./-]*\w", prose):
             if not Path(path_text).exists():
                 problems.append(f"{name}: dead path {path_text}")
-        references = re.findall(r"(?:CLAUDE|AGENTS)\.md`?'s \*\*([^*]+)\*\*", prose) + re.findall(r"\((?:CLAUDE|AGENTS)\.md, ([^)]+)\)", prose)
-        problems += [f"{name}: AGENTS.md has no rule named {rule!r}" for rule in references if rule not in rules]
+        references = re.findall(r"`coding` skill's \*\*([^*]+)\*\*", prose) + re.findall(r"\(`coding` skill, ([^)]+)\)", prose)
+        problems += [f"{name}: the `coding` skill has no rule named {rule!r}" for rule in references if rule not in rules]
         if path.name != "SKILL.md":
             continue
         meta, body = frontmatter(text)
@@ -65,6 +66,8 @@ def lint(root):
         limit = OVER_LIMIT.get(skill, MAX_BODY_WORDS)
         if len(body.split()) > limit:
             problems.append(f"{name}: body has {len(body.split())} words, limit {limit}: move detail to a reference file")
+    if len(agents.split()) > MAX_AGENTS_WORDS:
+        problems.append(f"AGENTS.md has {len(agents.split())} words, limit {MAX_AGENTS_WORDS}: move rules to the skill they belong to")
     if always_loaded > MAX_ALWAYS_LOADED_WORDS:
         problems.append(f"always-loaded text has {always_loaded} words, limit {MAX_ALWAYS_LOADED_WORDS}")
     table = {name: bool(auto) for name, auto in re.findall(r"^\| `([\w-]+)`( \*auto\*)? \|", readme, re.M)}

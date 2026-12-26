@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs a repo's checks so failures reach the agent before it reports done (CLAUDE.md, Done means proven).
+"""Runs a repo's checks so failures reach the agent before it reports done (`coding` skill, Done means proven).
 
 Modes, each reading its hook payload on stdin:
   snapshot  UserPromptSubmit: fingerprints the working tree, so `stop` can tell whether the turn changed it.
@@ -278,7 +278,7 @@ def is_edit(action):
 
 
 def missing_review(turn, changed_lines):
-    """The review rule in AGENTS.md: a non-trivial change is reviewed once, and its fixes once more."""
+    """The review rule in the `coding` skill: a non-trivial change is reviewed once, and its fixes once more."""
     if changed_lines < MIN_REVIEWED_LINES:
         return []
     reviews = [i for i, action in enumerate(turn.actions) if re.match(r"(skill|read_file): .*\bcode-review\b", action, re.I)]

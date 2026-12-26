@@ -26,7 +26,7 @@ When the interface's shape is itself in question (module depth, where the seam b
 
 ## The loop
 
-Slice per CLAUDE.md's **Vertical slices**, down to the cycle: one seam, one test, one minimal implementation, then repeat. Each test is a **tracer bullet** shaped by what the last cycle taught; tests written in bulk ahead of the code verify imagined shape, not behaviour.
+Slice per the `coding` skill's **Vertical slices**, down to the cycle: one seam, one test, one minimal implementation, then repeat. Each test is a **tracer bullet** shaped by what the last cycle taught; tests written in bulk ahead of the code verify imagined shape, not behaviour.
 
 - **Red before green**: write the failing test first, then only enough code to pass it, with no anticipated tests or speculative features.
 - **Refactoring** belongs to the review stage (the `code-review` skill), outside the red → green cycle.
