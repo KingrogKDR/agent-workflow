@@ -12,7 +12,7 @@ if [[ $1 == file ]]; then
 fi
 
 python3 scripts/lint_prose.py
-for test in hooks/test_*.py adapters/*/test_*.py scripts/test_*.py; do
+for test in hooks/test_*.py adapters/*/test_*.py scripts/test_*.py evals/test_*.py; do
 	python3 "$test" 2>&1 | tail -40
 done
 cd adapters/opencode/plugin

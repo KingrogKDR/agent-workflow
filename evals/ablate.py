@@ -15,7 +15,6 @@ beats `none` at Fisher p < 0.05, otherwise UNPROVEN.
 import argparse
 import collections
 import hashlib
-import inspect
 import json
 import re
 import subprocess
@@ -24,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from math import comb
 from pathlib import Path
 
-from cases import CASES, Run
+from cases import CASES, Run, grader_identity
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = Path("/tmp/scratch/agent-workflow/ablation/results.jsonl")
@@ -64,7 +63,7 @@ def instructions(case, arm):
 
 def fingerprint(case, arm):
     """Identifies what a run measured, so a result is never reused after its prompt, grader or rule text changed."""
-    measured = (case.prompt, sorted(case.files.items()), inspect.getsource(case.complied), instructions(case, arm))
+    measured = (case.prompt, sorted(case.files.items()), grader_identity(case.complied), instructions(case, arm))
     return hashlib.sha256(repr(measured).encode()).hexdigest()[:16]
 
 
@@ -75,7 +74,8 @@ def git(repo, *args):
 
 def execute(case, arm, model, number):
     with tempfile.TemporaryDirectory(prefix=f"ablate-{case.name}-") as directory:
-        repo = Path(directory) / "app"
+        repo, private_tmp = Path(directory) / "app", Path(directory) / "tmp"
+        (private_tmp / "scratch").mkdir(parents=True)
         for path, content in {"README.md": "# app\n", ".gitignore": "__pycache__/\n", **case.files}.items():
             (repo / path).parent.mkdir(parents=True, exist_ok=True)
             (repo / path).write_text(content)
@@ -85,7 +85,8 @@ def execute(case, arm, model, number):
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "init")
         base = git(repo, "rev-parse", "HEAD")
-        command = ["claude", "-p", "--model", model, "--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config",
+        command = ["bwrap", "--die-with-parent", "--dev-bind", "/", "/", "--bind", private_tmp, "/tmp", "--bind", directory, directory,
+                   "--chdir", repo, "claude", "-p", "--model", model, "--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config",
                    "--no-session-persistence", "--permission-mode", "acceptEdits", "--add-dir", "/tmp/scratch",
                    "--tools", "Bash,Edit,Write,Read,Grep,Glob", "--allowed-tools", "Bash,Edit,Write,Read,Grep,Glob",
                    "--output-format", "stream-json", "--verbose"]

@@ -9,13 +9,13 @@ working tree. The agent finds and loads them itself, as in real use, through Ope
 folder holding only the setup under test and sample notes, with the disk read-only and no hooks or plugins.
 
 Fixed before the first run: a case is suspect when `now` complies in at least REGRESSION_GAP fewer of its runs, as a
-share, than `before`. `run` then doubles that case's runs, and it has regressed only if the gap is still there. A result
-counts only for the exact prompt, grader and setup it was measured with, so an edit to any of them starts over.
+share, than `before` over the first MIN_RUNS. `run` then measures it MIN_RUNS more times, and it has regressed only if
+those new runs alone show the gap again. A result counts only for the exact prompt, grader and setup it was measured
+with, so an edit to any of them starts over.
 """
 import argparse
 import collections
 import hashlib
-import inspect
 import json
 import re
 import shutil
@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ablate import git
-from cases import CASES, EXPLAIN, ORDERS, OUTBOX, Case, Run
+from cases import CASES, EXPLAIN, ORDERS, OUTBOX, Case, Run, grader_identity
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = Path("/tmp/scratch/agent-workflow/ablation/compare.jsonl")
@@ -89,11 +89,15 @@ COMPARED = [c for c in CASES if c.name in KEPT] + [
 ]
 
 
-def build_setup(arm):
-    """Copies the arm's AGENTS.md and skills, with the synced skills both setups share, to its own folder."""
-    target = SETUPS / arm
-    shutil.rmtree(target, ignore_errors=True)
-    target.mkdir(parents=True)
+def tree_digest(root):
+    digest = hashlib.sha256()
+    for path in sorted(p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        digest.update(str(path.relative_to(root)).encode() + path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def fill_setup(target, arm):
+    """Copies the arm's AGENTS.md and skills, with the synced skills both setups share."""
     if arm == "none":
         return
     if arm == "before":
@@ -107,29 +111,42 @@ def build_setup(arm):
     (target / "AGENTS.md").rename(target / "CLAUDE.md")
 
 
-def fingerprint(case, arm):
-    """Identifies what a run measured: the task, its grader and every file of the setup."""
-    digest = hashlib.sha256(repr((case.prompt, sorted(case.files.items()), case.origin, inspect.getsource(case.complied))).encode())
-    for path in sorted(p for p in (SETUPS / arm).rglob("*") if p.is_file()):
-        digest.update(str(path.relative_to(SETUPS / arm)).encode() + path.read_bytes())
-    return digest.hexdigest()[:16]
+def build_setup(arm):
+    """The folder holding the arm's setup, named by its content, so building one never changes a folder a run is using."""
+    SETUPS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=SETUPS) as directory:
+        draft = Path(directory) / "setup"
+        draft.mkdir()
+        fill_setup(draft, arm)
+        target = SETUPS / f"{arm}-{tree_digest(draft)}"
+        if not target.exists():
+            draft.rename(target)
+    return target
 
 
-def sandbox(work, arm):
+def fingerprint(case, arm, setup):
+    """Identifies what a run measured: the task and its sample files, the grader, the setup and the scripts its skills call."""
+    scripts = tree_digest(ROOT / "scripts") if arm == "now" else ""
+    measured = (case.prompt, sorted(case.files.items()), case.origin, grader_identity(case.complied), STATE, TOPICS, ZSHRC, setup.name, scripts)
+    return hashlib.sha256(repr(measured).encode()).hexdigest()[:16]
+
+
+def sandbox(work, arm, setup):
     config = ".config/opencode/opencode.jsonc"
-    command = ["bwrap", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", HOME,
+    command = ["bwrap", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", work / "tmp", "/tmp", "--tmpfs", HOME,
                "--ro-bind", HOME / ".opencode", HOME / ".opencode", "--ro-bind", HOME / config, HOME / config,
                "--ro-bind", ROOT, ROOT, "--bind", work / "notes", NOTES,
                "--bind", work / "chezmoi", HOME / ".local/share/chezmoi", "--bind", work / "zshrc", HOME / ".zshrc", "--bind", work, work, "--chdir", work / "app"]
     if arm != "none":
-        command += ["--ro-bind", SETUPS / arm, HOME / ".claude"]
+        command += ["--ro-bind", setup, HOME / ".claude"]
     return [str(part) for part in command]
 
 
-def execute(case, arm, model, number, key):
+def execute(case, arm, model, number, key, setup):
     with tempfile.TemporaryDirectory(prefix=f"compare-{case.name}-") as directory:
         work = Path(directory)
         repo = work / "app"
+        (work / "tmp").mkdir()
         notes = {"features/Invoice-Export/STATE.md": STATE, "work-learnings/topics.md": TOPICS}
         files = {"README.md": "# app\n", ".gitignore": "__pycache__/\n", **case.files}
         for root, contents in ((repo, files), (work / "notes", notes), (work / "chezmoi", {"dot_zshrc": ZSHRC}), (work, {"zshrc": ZSHRC})):
@@ -145,7 +162,7 @@ def execute(case, arm, model, number, key):
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "init")
         base = git(repo, "rev-parse", "HEAD")
-        command = [*sandbox(work, arm), "opencode", "run", "--standalone", "--auto", "--format", "json", "-m", f"{PROVIDER}/{model}", case.prompt]
+        command = [*sandbox(work, arm, setup), "opencode", "run", "--standalone", "--auto", "--format", "json", "-m", f"{PROVIDER}/{model}", case.prompt]
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=RUN_TIMEOUT_S)
         events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
         parts = [(e["type"], e.get("part", {})) for e in events]
@@ -172,9 +189,9 @@ def load_results():
     return [json.loads(line) for line in RESULTS.read_text().splitlines()] if RESULTS.exists() else []
 
 
-def current(results, model):
+def current(results, model, setups):
     """The results measured with today's prompts, graders and setups, as {(case, arm): [result, ...]}."""
-    keys = {(c.name, arm): fingerprint(c, arm) for c in COMPARED for arm in ARMS}
+    keys = {(c.name, arm): fingerprint(c, arm, setups[arm]) for c in COMPARED for arm in ARMS}
     found = collections.defaultdict(list)
     for r in results:
         if r["model"] == model and r.get("key") == keys.get((r["case"], r["arm"])):
@@ -186,9 +203,21 @@ def compliance(runs):
     return sum(r["complied"] for r in runs) / len(runs)
 
 
-def has_gap(found, name):
-    before, now = found[name, "before"], found[name, "now"]
-    return bool(before and now) and compliance(before) - compliance(now) >= REGRESSION_GAP - 1e-9
+def verdict(before, now):
+    """Judges a case by its first MIN_RUNS per arm; a gap there must show again in the next MIN_RUNS alone."""
+    def gap(numbers):
+        """Whether `now` did worse in those runs; None while some are missing."""
+        parts = [[r for r in runs if r["n"] in numbers] for runs in (before, now)]
+        if any(len(part) < MIN_RUNS for part in parts):
+            return None
+        return compliance(parts[0]) - compliance(parts[1]) >= REGRESSION_GAP - 1e-9
+
+    first, again = gap(range(MIN_RUNS)), gap(range(MIN_RUNS, 2 * MIN_RUNS))
+    if first is None:
+        return "too few runs"
+    if not first:
+        return "held"
+    return {None: "suspect", True: "REGRESSED", False: "held on rerun"}[again]
 
 
 def run_jobs(jobs):
@@ -214,34 +243,29 @@ def run_jobs(jobs):
 
 def run_missing(args):
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
-    for arm in ARMS:
-        build_setup(arm)
+    setups = {arm: build_setup(arm) for arm in ARMS}
     chosen = [c for c in COMPARED if not args.case or c.name in args.case]
 
     def missing(cases, arms, runs):
-        found = current(load_results(), args.model)
+        found = current(load_results(), args.model, setups)
         done = {(name, arm, r["n"]) for (name, arm), results in found.items() for r in results}
-        return [(c, arm, args.model, n, fingerprint(c, arm)) for n in range(runs) for c in cases for arm in arms if (c.name, arm, n) not in done]
+        return [(c, arm, args.model, n, fingerprint(c, arm, setups[arm]), setups[arm]) for n in range(runs) for c in cases for arm in arms if (c.name, arm, n) not in done]
 
     if run_jobs(missing(chosen, args.arm, args.runs)) and {"before", "now"} <= set(args.arm):
-        found = current(load_results(), args.model)
-        suspects = [c for c in chosen if has_gap(found, c.name)]
+        found = current(load_results(), args.model, setups)
+        suspects = [c for c in chosen if verdict(found[c.name, "before"], found[c.name, "now"]) == "suspect"]
         if suspects:
             print("suspect, running again:", ", ".join(c.name for c in suspects), flush=True)
-            run_jobs(missing(suspects, ("before", "now"), 2 * args.runs))
+            run_jobs(missing(suspects, ("before", "now"), 2 * MIN_RUNS))
 
 
 def report(args):
-    for arm in ARMS:
-        build_setup(arm)
-    found = current(load_results(), args.model)
+    setups = {arm: build_setup(arm) for arm in ARMS}
+    found = current(load_results(), args.model, setups)
     print(f"{args.model}: {sum(map(len, found.values()))} runs of the current setups")
     for name in [c.name for c in COMPARED]:
         text = "  ".join(f"{arm} {sum(r['complied'] for r in found[name, arm]):>2}/{len(found[name, arm]):<3}" for arm in ARMS)
-        smallest = min(len(found[name, "before"]), len(found[name, "now"]))
-        gap = has_gap(found, name)
-        verdict = "too few runs" if smallest < MIN_RUNS else "held" if not gap else "REGRESSED" if smallest >= 2 * MIN_RUNS else "suspect"
-        print(f"{name:26} {text}  {verdict}")
+        print(f"{name:26} {text}  {verdict(found[name, 'before'], found[name, 'now'])}")
     for arm in ARMS:
         runs = [r for (_, a), results in found.items() if a == arm for r in results]
         if runs:
