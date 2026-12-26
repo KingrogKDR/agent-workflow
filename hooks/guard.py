@@ -596,4 +596,5 @@ def main():
         decide("ask", f"The guard crashed ({type(error).__name__}: {error}), so it could not check this: approve only if it is safe.")
 
 
-main()
+if __name__ == "__main__":
+    main()
