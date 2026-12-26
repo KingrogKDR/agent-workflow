@@ -139,6 +139,7 @@ def sandbox(work, arm, setup):
     config = ".config/opencode/opencode.jsonc"
     command = ["bwrap", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", work / "tmp", "/tmp", "--tmpfs", HOME,
                "--ro-bind", HOME / ".opencode", HOME / ".opencode", "--ro-bind", HOME / config, HOME / config,
+               "--ro-bind", HOME / ".config/opencode/keys", HOME / ".config/opencode/keys",
                "--ro-bind", ROOT, ROOT, "--bind", work / "notes", NOTES,
                "--bind", work / "chezmoi", HOME / ".local/share/chezmoi", "--bind", work / "zshrc", HOME / ".zshrc", "--bind", work, work, "--chdir", work / "app"]
     if arm != "none":
