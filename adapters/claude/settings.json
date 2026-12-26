@@ -82,5 +82,6 @@
     "defaultMode": "acceptEdits"
   },
   "autoCompactEnabled": false,
-  "autoCompactWindow": 200000
+  "autoCompactWindow": 200000,
+  "cleanupPeriodDays": 7
 }
