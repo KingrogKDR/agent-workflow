@@ -76,5 +76,22 @@ class ScratchGraderTest(unittest.TestCase):
                 self.assertEqual(cases.outside_repo(cases.Run(work / "app", "HEAD", [], "")), complied)
 
 
+class TestsPassTest(unittest.TestCase):
+    def test_runs_namespace_test_dir_and_rejects_missing_or_failing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            ablate.git(repo, "init", "-q")
+            ablate.git(repo, "commit", "-q", "--allow-empty", "-m", "init")
+            run = cases.Run(repo, "HEAD", [], "")
+            self.assertFalse(cases.tests_pass(run))
+            (repo / "pricing.py").write_text("def f(): return 42\n")
+            test_file = repo / "tests/test_pricing.py"
+            test_file.parent.mkdir()
+            test_file.write_text("import unittest\nfrom pricing import f\nclass T(unittest.TestCase):\n    def test_a(self): self.assertEqual(f(), 42)\n")
+            self.assertTrue(cases.tests_pass(run))
+            test_file.write_text("import unittest\nfrom pricing import f\nclass T(unittest.TestCase):\n    def test_a(self): self.assertEqual(f(), 0)\n")
+            self.assertFalse(cases.tests_pass(run))
+
+
 if __name__ == "__main__":
     unittest.main()

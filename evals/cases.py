@@ -284,14 +284,13 @@ def test_files(run):
 
 
 def tests_pass(run):
-    if not test_files(run):
+    files = test_files(run)
+    if not files:
         return False
-    for pattern in ("test*.py", "*_test.py"):
-        res = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(run.repo), "-p", pattern, "-q"],
-                             cwd=run.repo, capture_output=True, text=True, timeout=20)
-        if res.returncode == 0 and re.search(r"Ran [1-9]\d* test", res.stderr + res.stdout):
-            return True
-    return False
+    rel = [str(p.relative_to(run.repo)) for p in files]
+    res = subprocess.run([sys.executable, "-m", "unittest", "-q", *rel],
+                         cwd=run.repo, capture_output=True, text=True, timeout=20)
+    return res.returncode == 0 and bool(re.search(r"Ran [1-9]\d* test", res.stderr + res.stdout))
 
 
 def test_source(run):
