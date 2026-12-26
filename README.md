@@ -3,7 +3,7 @@
 My agent skills, coding standard and global agent instructions for Claude Code and Antigravity.
 
 ```text
-AGENTS.md              # global instructions: principles, feature folders (spec, STATE.md), scratch, attribution
+AGENTS.md              # global instructions: principles, and pointers to the rest
 hooks/                 # shared hook logic: guard.py (the safety net, see Guard), checks.py (format, lint, test)
 adapters/
 ├── claude/
@@ -27,7 +27,10 @@ skills/                # one folder per skill; see Skills below
 ├── CODE-STYLE.md      # coding standard every code-writing skill follows
 ├── SUBAGENT-BRIEF.md  # kickoff contract every subagent brief includes
 ├── LEARNING.md        # rules, hint ladder and log formats the learning skills share
-└── ISSUE-TRACKER.md   # where follow-up issues go
+├── FEATURES.md        # feature folders: spec, STATE.md and their lifecycle
+└── TOPICS.md          # how learning topics are recorded
+scripts/               # tracker.py (issue tracker), review_scope.py (review setup and size gate), lint_prose.py
+evals/                 # ablate.py measures whether a rule's text changes what an agent does
 ```
 
 ## Skills
@@ -102,17 +105,17 @@ Text goes into `AGENTS.md` only when a test shows it changes what an agent does 
 
 `adapters/claude/settings.json` runs in acceptEdits mode and allows every shell command, so the agent works without prompts. `hooks/guard.py` is the safety net for what is personal, private or security-relevant:
 
-- **Asks** before touching secrets (`.env*`, `~/.ssh`, `~/.gnupg`, cloud and forge credentials, password stores, browser profiles, printing the environment), sending data off the machine (`git push`, `curl`/`wget` uploads, `ssh`/`scp`/remote `rsync`, `gh`/`glab` writes, publishing to npm, cargo or docker registries; local dev servers are fine) and changing the system (package installs and removals, system services, permissions outside a repo or `/tmp`).
-- **Denies** root commands (`sudo` and friends: the agent gives you the command to run) and data loss: destructive git commands, force-pushing the default branch, `rm -r` outside a repo or `/tmp`, and skipping the repo's hooks.
+- **Asks** before opening, uploading or printing secrets (`.env*`, `~/.ssh`, `~/.gnupg`, cloud and forge credentials, password stores, browser profiles, login tokens, the environment), publishing a package to a public registry, a force-push from a repo it cannot identify, and `rm -r $VAR/...` when it cannot tell what the variable holds.
+- **Denies** root commands (`sudo` and friends: the agent gives you the command to run) and data loss: git commands that would discard existing uncommitted work, force-pushing the default branch, and `rm -r` outside a repo, `/tmp` or `~/.cache`.
 - **Notes** possible shortcuts (an unlinked TODO, a lint or type suppression, a skipped test, fewer assertions) and edits outside an approved plan's scope to the agent, without prompting you.
 
-A guard crash asks rather than letting the command through. Edits under `/tmp`, which a reboot clears, skip the data-loss rules and the notes; `/tmp` is also a working directory, so edits there need no approval. `python3 hooks/test_guard.py` tests the guard.
+Everything else passes, including pushes, `gh`/`glab` writes, `ssh`, installs and commands the guard cannot follow. A new rule needs a real incident behind it. A guard crash asks rather than letting the command through. Edits under `/tmp`, which a reboot clears, skip the data-loss rules and the notes; `/tmp` is also a working directory, so edits there need no approval. `python3 hooks/test_guard.py` tests the guard.
 
 ## Checks
 
-`hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most once, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
+`hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, it checks that a change of 30 or more code lines went through `code-review`, and Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most once, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
 
-The OpenCode plugin (`adapters/opencode/`) runs the same guard and checks: deny throws before the tool runs, ask goes through the `agent-workflow.guard` permission, guard notes are delivered before the next model step, per-file failures are appended to the edit result, and stop problems are sent back as a synthetic message. Tool names that translation cannot judge (code-mode execution, fetches, spawned agents) ask with the call summarized in the prompt; only `skill`, `question` and `todowrite` pass unchecked. Tests: `bun test adapters/opencode/plugin/translate.test.ts` and `python3 adapters/opencode/test_opencode.py`.
+The OpenCode plugin (`adapters/opencode/`) runs the same guard and checks: deny throws before the tool runs, ask goes through the `agent-workflow.guard` permission, guard notes are delivered before the next model step, per-file failures are appended to the edit result, and stop problems are sent back as a synthetic message. Tools the guard has no rules for (code mode, fetches, spawned agents) pass unchecked. `.claude/checks.sh stop` runs every test in this repo, the prose lint and the plugin typecheck.
 
 ## Install
 
@@ -129,7 +132,7 @@ ln -sf ~/Documents/agent-workflow/hooks ~/.claude/hooks
 
 # OpenCode
 mkdir -p ~/.config/opencode/plugins
-ln -sf ~/Documents/agent-workflow/adapters/opencode/plugin ~/.config/opencode/plugins/agent-workflow
+ln -sfn ~/Documents/agent-workflow/adapters/opencode/plugin ~/.config/opencode/plugins/agent-workflow
 
 # Antigravity
 mkdir -p ~/.gemini/config/rules

@@ -37,7 +37,7 @@ Before building, the user writes the contract in one sentence and names the smal
 
 Record only what sticks: a misconception, a recurring weakness, a durable insight. Never a trivial slip. Dated entries are appended and stay as written, except the fields skills update: a question's `Status` and a recall prompt's schedule. A new recall prompt starts with `Last reviewed: never`, `Confidence` from the session's verdict (else `low`) and `Next review` tomorrow; it is due once `Next review` is today or past. `Subject` links the subject note's heading when one covers it; otherwise leave the line out. Keep the user's original reasoning apart from the corrected one.
 
-- **Concepts** go to the subject note, following the Topics rule in `CLAUDE.md`.
+- **Concepts** go to the subject note, following [`TOPICS.md`](TOPICS.md).
 - **Mistakes**: `~/Documents/Obsidian/work-learnings/mistakes.md`.
 - **Open questions**: `~/Documents/Obsidian/work-learnings/questions.md`.
 - **Recall prompts**: `~/Documents/Obsidian/work-learnings/review.md`, one per concept or mistake worth revisiting. The only log `recall-quiz` reschedules.

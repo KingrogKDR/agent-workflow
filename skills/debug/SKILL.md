@@ -9,7 +9,7 @@ Work the phases in order; skip one only with an explicit justification. While ex
 
 ## 1. Build a feedback loop
 
-This is the skill: with a **tight** pass/fail signal that goes red on _this_ bug, bisection, hypotheses and instrumentation just consume it. Spend disproportionate effort here; be aggressive, be creative, refuse to give up. Construct and tighten the loop with [`LOOPS.md`](LOOPS.md).
+Spend most of your effort here: a **tight** pass/fail signal that goes red on _this_ bug makes the later phases easy. Construct and tighten the loop with [`LOOPS.md`](LOOPS.md).
 
 When you genuinely cannot build one, stop and say so, list what you tried, and ask for (a) access to an environment that reproduces it, (b) a redacted captured artifact (HAR file, log dump, core dump, screen recording with timestamps), or (c) permission to add temporary production instrumentation.
 
@@ -20,7 +20,7 @@ Done when you can name **one command** (script path, test invocation, curl) you 
 - [ ] **Fast**: seconds, not minutes.
 - [ ] **Agent-runnable**: runs unattended; a human only via [`scripts/hitl-loop.template.sh`](scripts/hitl-loop.template.sh).
 
-Reading code to build a theory before this command exists is the exact failure this skill prevents: stop. No red-capable command, no Phase 2.
+Build no theory from reading code before this command exists.
 
 ## 2. Reproduce and minimise
 
@@ -34,36 +34,6 @@ Then shrink it to the **smallest scenario that still goes red**: cut inputs, cal
 
 Done when every remaining element is load-bearing: removing any one turns the loop green.
 
-## 3. Hypothesise
+## 3 to 6. Hypothesise, instrument, fix, clean up
 
-Before testing any, write **3–5 ranked hypotheses**, each **falsifiable**: "If <X> is the cause, then <changing Y> will make the bug disappear / <changing Z> will make it worse." Sharpen or discard any whose prediction you can't state.
-
-Show the ranked list to the user before testing; they may re-rank it or rule some out. When the user is AFK, proceed on your ranking.
-
-## 4. Instrument
-
-Each probe tests one Phase 3 prediction; change one variable at a time. Prefer a debugger or REPL where the environment supports one, then targeted logs at the boundaries that distinguish hypotheses; never log everything and grep. Tag every debug log with a unique prefix, such as `[DEBUG-a4f2]`.
-
-**Performance regressions**: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second. Vet every reported or decision-making number against [`BENCHMARKING.md`](BENCHMARKING.md).
-
-## 5. Fix and regression test
-
-Fix and test to [`../CODE-STYLE.md`](../CODE-STYLE.md); a fixed bug deserves a test. Write it **before the fix**, at a **correct seam**: one where the test exercises the real bug pattern as it occurs at the call site. A too-shallow seam (a single-caller test for a bug that needs several callers, a unit test that can't replicate the triggering chain) gives false confidence. No correct seam is itself the finding: the architecture prevents locking the bug down; note it for Phase 6.
-
-At a correct seam:
-
-1. Turn the minimised repro into a failing test.
-2. Watch it fail. If you forced the red by mutating code or a fixture, `diff` against a pristine copy to prove the mutation landed.
-3. Apply the fix.
-4. Watch it pass.
-5. Re-run the Phase 1 loop against the original, un-minimised scenario.
-
-## 6. Clean up
-
-Done when:
-
-- [ ] The original repro no longer reproduces (Phase 1 loop re-run).
-- [ ] The regression test passes, or the missing seam is documented.
-- [ ] Every `[DEBUG-...]` log is removed (`grep` the prefix).
-- [ ] Throwaway harnesses and prototypes are deleted or kept in scratch.
-- [ ] The commit or PR message states the hypothesis that proved correct.
+Once the minimised scenario goes red, read [`FIX.md`](FIX.md) and work its phases in order.

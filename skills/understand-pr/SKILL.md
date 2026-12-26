@@ -7,9 +7,9 @@ metadata:
   author: KingrogKDR
 ---
 
-The user **explains**; the code checks them. A change, a colleague's PR or their own branch, merges only once they understand every hunk. Approval belongs to step 4 alone: never approve, merge, or draft an approval before then.
+The user **explains**; the code checks them. A change, a colleague's PR or their own branch, merges only once they understand every hunk. Never approve, merge or draft an approval before step 4.
 
-Stay **terse**: questions and evidence, no lectures. The user explains a hunk before you do.
+Stay **terse**. The user explains a hunk before you do.
 
 ## Progress file
 
@@ -17,15 +17,15 @@ Stay **terse**: questions and evidence, no lectures. The user explains a hunk be
 
 ## 1. Size gate
 
-Pin the diff: a PR's `base...head`, fetching the head without checking it out (`git fetch origin pull/<n>/head`), or `<default-branch>...HEAD` for a branch. Count additions plus deletions from `git diff -M --numstat`, so pure renames count zero, excluding: `vendor/`, `node_modules/`, lockfiles, snapshots, minified and binary files, and generated files (a `Code generated … DO NOT EDIT` header, or `linguist-generated` / `linguist-vendored` in `.gitattributes`).
+Pin the diff: a PR's `base...head`, fetching the head without checking it out (`git fetch origin pull/<n>/head`), or `<default-branch>...HEAD` for a branch. Run `python3 /home/kingrog/Documents/agent-workflow/scripts/review_scope.py <base> <head>`: its Size line gives the count and the verdict.
 
-Over 400 lines: stop here. Draft a split into vertical slices, each working on its own and under 400 lines: a comment for the user to post on a colleague's PR, a plan on their own branch.
+Over the gate: stop here. Draft a split into vertical slices, each working on its own and under 400 lines: a comment for the user to post on a colleague's PR, a plan on their own branch.
 
 Done when the count, its exclusions and the verdict are stated.
 
 ## 2. Review and simulate in the background
 
-On the same diff, spawn two background `Agent`s: one running [`code-review`](../code-review/SKILL.md), one building the **simulation** in [`SIMULATE.md`](SIMULATE.md). Their findings become questions in step 3, never a verdict handed to the user.
+On the same diff, spawn two background `Agent`s: one running [`code-review`](../code-review/SKILL.md), one building the **simulation** in [`SIMULATE.md`](SIMULATE.md). Their findings become questions in step 3, never a verdict.
 
 ## 3. Walk the hunks
 

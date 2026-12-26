@@ -12,7 +12,7 @@ Reference for any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.
 
 ## Shortening
 
-Shortening keeps every rule, step, constraint, path, format and gotcha, and every example, diagram, sample output and anti-pattern list: these are detail, moved to a reference file when the `SKILL.md` overflows, never cut. It cuts only repetition (including restating `CLAUDE.md`), preamble, rationale the agent doesn't need to act, and filler. List the document's rules before and after; every one must survive.
+Before shortening a document, read [`SHORTENING.md`](SHORTENING.md).
 
 ## Context pointers
 
@@ -26,9 +26,7 @@ A pointer states what the material is and lists its **branches** (distinct cases
 
 ## Leading words
 
-A **leading word** is a pretrained concept (_lesson_, _fog of war_, _tracer bullets_) repeated as a token, never a sentence. It anchors execution in the body and invocation in a pointer, strongest when the same word lives in your prompts, docs and code. Prefer an existing word; a coined one costs definition tokens. Collapse spelled-out triads into one: "fast, deterministic, low-overhead" → _tight_; "a loop you believe in" → _red_.
-
-**Prompt the positive.** A prohibition makes the banned behaviour more available. State the target ("write one-line comments"); keep a prohibition only as a hard guardrail you can't phrase positively, paired with its positive.
+When choosing the terms a document repeats, or phrasing a prohibition, read [`LEADING-WORDS.md`](LEADING-WORDS.md).
 
 ## Pruning
 
@@ -36,4 +34,4 @@ A **leading word** is a pretrained concept (_lesson_, _fog of war_, _tracer bull
 - **Environment as source**: restating `package.json`, config or `--help` is a **cache**. Cache only what lookup can't find: the unwritten convention, the reason behind a choice, the gotcha.
 - **Relevance**: cut exposition and stale lines before they settle into **sediment**.
 - **No-ops**: delete any sentence that doesn't change behaviour versus the model's default; settle disputes by running the document. Delete the whole sentence, not words. A leading word too weak to beat the default (_thorough_) needs a stronger word (_relentless_).
-- **Enforce, then ablate**: before adding or keeping prose for a rule, encode it in code, types, lint, or a hook. When pruning contested prose, run a blinded ablation (with vs without the line on a real task) and drop it if behaviour does not move.
+- **Enforce, then ablate**: before adding or keeping prose for a rule, encode it in code, types, lint or a setting; `scripts/lint_prose.py` enforces the limits above. For a contested rule, add a case to `evals/cases.py`, run `evals/ablate.py`, and drop the text if behaviour does not move.

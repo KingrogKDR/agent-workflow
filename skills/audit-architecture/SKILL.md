@@ -4,7 +4,7 @@ description: Scan a codebase for deepening opportunities, present them as a visu
 disable-model-invocation: true
 ---
 
-Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones, for testability and AI-navigability.
+Propose **deepening opportunities**: refactors that turn shallow modules into deep ones.
 
 Call the Skill tool with "codebase-design" first and use its vocabulary exactly in every suggestion. Name domain concepts in the language of `GLOSSARY.md` ("the Order intake module", not "the FooBarHandler" or "the Order service"); it names good seams. ADRs in `docs/adr/` record decisions to respect, not re-litigate.
 
@@ -38,5 +38,5 @@ Stop at candidates; interfaces come in step 3. Ask: "Which of these would you li
 Once the user picks, call the Skill tool for "grilling" and "domain-modeling", and walk the decision tree: constraints, dependencies, the deepened module's shape, what sits behind the seam, which tests survive. Hold every decision to `CLAUDE.md`'s **Valid states only**. As decisions crystallise:
 
 - A deepened module named after a concept missing from `GLOSSARY.md`, or a term sharpened: update `GLOSSARY.md` there and then.
-- The user rejects the candidate for a reason a future explorer would need to avoid re-suggesting it: offer "Want me to record this as an ADR so future architecture reviews don't re-suggest it?" Skip ephemeral ("not worth it right now") and self-evident reasons.
+- The user rejects the candidate for a reason a future explorer would need to avoid re-suggesting it: offer "Want me to record this as an ADR so future architecture reviews don't re-suggest it?" Skip passing and self-evident reasons.
 - Alternative interfaces wanted: follow [`../codebase-design/DESIGN-IT-TWICE.md`](../codebase-design/DESIGN-IT-TWICE.md).

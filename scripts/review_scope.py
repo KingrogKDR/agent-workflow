@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pins what a review covers: review_scope.py <fixed-point>
+"""Pins what a review covers: review_scope.py <fixed-point> [<head>]
 
 Prints the diff command, commits, reviewable size, spec, issue references and standards files, then the
 mechanical findings, so reviewers spend their reading on judgement. Exits 1 when the fixed point does not
@@ -33,21 +33,26 @@ def git(*args):
     return result.stdout
 
 
-def is_generated(path):
+def content(head, path):
+    """The file at that commit, or empty when the change deleted it."""
+    result = subprocess.run(["git", "show", f"{head}:{path}"], capture_output=True)
+    return result.stdout.decode(errors="replace") if result.returncode == 0 else ""
+
+
+def is_generated(head, path):
     if "set" in git("check-attr", "linguist-generated", "linguist-vendored", "--", path).replace("unset", "").split():
         return True
-    file = Path(path)
-    return file.is_file() and bool(GENERATED.search(file.read_text(errors="replace")[:2000]))
+    return bool(GENERATED.search(content(head, path)[:2000]))
 
 
-def reviewable(diff_range):
+def reviewable(diff_range, head):
     """(path, changed lines) for each file a person must read; pure renames count zero."""
     files = []
     for entry in git("diff", "-M", "--numstat", "-z", diff_range).split("\0"):
         if not (match := re.match(r"(\d+)\t(\d+)\t(.+)", entry)):  # Binary files and renames have no such line.
             continue
         path = match[3]
-        if not UNREVIEWED.search(path) and not is_generated(path):
+        if not UNREVIEWED.search(path) and not is_generated(head, path):
             files.append((path, int(match[1]) + int(match[2])))
     return files
 
@@ -64,7 +69,7 @@ def added_lines(diff_range):
             number += 1
 
 
-def mechanical_findings(diff_range, files):
+def mechanical_findings(diff_range, head, files):
     found = []
     names = {path for path, _ in files}
     for path, number, text in added_lines(diff_range):
@@ -78,20 +83,18 @@ def mechanical_findings(diff_range, files):
         if COMMENTED_CODE.match(text):
             found.append(f"{path}:{number}: commented-out code: {text.strip()[:80]}")
     for path, changed in files:
-        file = Path(path)
-        if file.is_file():
-            lines = len(file.read_text(errors="replace").splitlines())
-            if lines > MAX_FILE_LINES >= lines - changed:
-                found.append(f"{path}: grew past {MAX_FILE_LINES} lines ({lines})")
+        lines = len(content(head, path).splitlines())
+        if lines > MAX_FILE_LINES >= lines - changed:
+            found.append(f"{path}: grew past {MAX_FILE_LINES} lines ({lines})")
     return found
 
 
-def commit_style_findings(fixed):
+def commit_style_findings(fixed, head):
     """Subjects that break Conventional Commits, in a repo where most earlier ones follow it."""
     earlier = git("log", f"-{STYLE_SAMPLE}", "--no-merges", "--format=%s", fixed).splitlines()
     if 2 * sum(bool(CONVENTIONAL_COMMIT.match(s)) for s in earlier) <= len(earlier):
         return []
-    subjects = git("log", "--no-merges", "--format=%h %s", f"{fixed}..HEAD").splitlines()
+    subjects = git("log", "--no-merges", "--format=%h %s", f"{fixed}..{head}").splitlines()
     return [f"commit {s}: not a Conventional Commits subject" for s in subjects if not CONVENTIONAL_COMMIT.match(s.split(" ", 1)[1])]
 
 
@@ -102,18 +105,19 @@ def specs(branch):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    fixed = sys.argv[1]
-    git("rev-parse", "--verify", f"{fixed}^{{commit}}")
-    diff_range = f"{fixed}...HEAD"
-    files = reviewable(diff_range)
+    fixed, head = sys.argv[1], (sys.argv[2:] or ["HEAD"])[0]
+    for ref in (fixed, head):
+        git("rev-parse", "--verify", f"{ref}^{{commit}}")
+    diff_range = f"{fixed}...{head}"
+    files = reviewable(diff_range, head)
     if not git("diff", "--name-only", diff_range).strip():
         sys.exit(f"No changes in {diff_range}.")
-    commits = git("log", f"{fixed}..HEAD", "--oneline").strip()
+    commits = git("log", f"{fixed}..{head}", "--oneline").strip()
     size = sum(changed for _, changed in files)
-    references = sorted(set(re.findall(r"(?<![\w&])[#!]\d+|\bdeck-\d+", git("log", f"{fixed}..HEAD", "--format=%B"))))
-    findings = mechanical_findings(diff_range, files) + commit_style_findings(fixed)
+    references = sorted(set(re.findall(r"(?<![\w&])[#!]\d+|\bdeck-\d+", git("log", f"{fixed}..{head}", "--format=%B"))))
+    findings = mechanical_findings(diff_range, head, files) + commit_style_findings(fixed, head)
     sections = {
         "Diff": f"git diff {diff_range}",
         "Commits": commits,

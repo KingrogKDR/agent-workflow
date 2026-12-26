@@ -4,7 +4,7 @@ description: "Synthesize the current conversation into the feature's spec.md, wi
 disable-model-invocation: true
 ---
 
-Synthesize the conversation and your codebase understanding into the feature's `spec.md` (see CLAUDE.md's **Feature state**), without interviewing the user.
+Synthesize the conversation and your codebase understanding into the feature's `spec.md` (see [`../FEATURES.md`](../FEATURES.md)), without interviewing the user.
 
 ## 1. Explore
 
@@ -18,22 +18,13 @@ Done when the user has confirmed both.
 
 ## 3. Write
 
-Write `~/Documents/Obsidian/features/<Feature-Name>/spec.md` from the template, creating the feature folder with it.
+Write `~/Documents/Obsidian/features/<Feature-Name>/spec.md` from [`SPEC-TEMPLATE.md`](SPEC-TEMPLATE.md), creating the feature folder with it.
 
 Done when every acceptance check names what to run and the result that passes, and Order of work holds its placeholder.
 
 ## Revising
 
 Edit `spec.md` in place and bump its version line: new version, date, what changed, what it supersedes. Done when the version line describes the edit.
-
-## Template
-
-```markdown
-# Spec: <Feature name>
-
-Version 1.0, <date>. <What it supersedes, or "First version.">
-
-Repos: <repo> (`GLOSSARY.md`), <repo> (`GLOSSARY.md`). Terms in **bold** are defined in those glossaries.
 
 ## 1. Goal
 

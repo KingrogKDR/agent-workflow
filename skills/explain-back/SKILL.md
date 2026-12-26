@@ -25,6 +25,6 @@ Done when every probe is answered.
 
 ## 3. Assess
 
-Give a short verdict: confidence (low, medium, high), what was strongest, what was weakest, the concept missing, one question to take further and one exercise. Correct only what is wrong. Add a recall prompt to `review.md`, log a mistake if one surfaced, and record a concept the index lacks by the Topics rule in `CLAUDE.md`.
+Give a short verdict: confidence (low, medium, high), what was strongest, what was weakest, the concept missing, one question to take further and one exercise. Correct only what is wrong. Add a recall prompt to `review.md`, log a mistake if one surfaced, and record a concept the index lacks by [`TOPICS.md`](../TOPICS.md).
 
 Done when they have restated every corrected idea.

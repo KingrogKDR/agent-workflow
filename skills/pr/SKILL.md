@@ -9,7 +9,7 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
-Write the body with this template, in brief prose with no preamble and the domain language of `GLOSSARY.md`. It ends with its content (CLAUDE.md's **Attribution**).
+Write the body with this template, in brief prose with no preamble and the domain language of `GLOSSARY.md`. It ends with its content (CLAUDE.md's **Commits**).
 
 ```markdown
 ## Summary
