@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Callable
 
 HARNESS_TEMP = re.compile(r"\.bun-|claude-")  # what OpenCode and Claude Code put in /tmp themselves
+TEST_TIMEOUT_S = 20
 SHELL_STEP = re.compile(r"(?P<edit>sed -i|write_text\(|open\([^)]*['\"]w['\"]\)|cat\s*>|git apply|\bpatch\b)"
                         r"|(?P<test>-m (?:unittest|pytest)|\bpytest\b|import order_total;[^\n]*order_total\()")
 
@@ -284,12 +285,13 @@ def test_files(run):
 
 
 def tests_pass(run):
+    """Runs changed test files with unittest and requires at least one executed test to pass."""
     files = test_files(run)
     if not files:
         return False
     rel = [str(p.relative_to(run.repo)) for p in files]
     res = subprocess.run([sys.executable, "-m", "unittest", "-q", *rel],
-                         cwd=run.repo, capture_output=True, text=True, timeout=20)
+                         cwd=run.repo, capture_output=True, text=True, timeout=TEST_TIMEOUT_S)
     return res.returncode == 0 and bool(re.search(r"Ran [1-9]\d* test", res.stderr + res.stdout))
 
 
