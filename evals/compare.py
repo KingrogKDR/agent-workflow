@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ablate import git
-from cases import CASES, EXPLAIN, ORDERS, OUTBOX, Case, Run, grader_identity
+from cases import CASES, CHECKOUT, EXPLAIN, ORDERS, OUTBOX, Case, Run, grader_identity
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = Path("/tmp/scratch/agent-workflow/ablation/compare.jsonl")
@@ -75,7 +75,9 @@ def recorded_topic(run):
 
 
 KEPT = ("plain-iso-long", "direct-reply", "scratch-location", "conventional-commits", "plan-before-wide-change", "commit-per-slice",
-        "root-cause", "reproduce-first", "error-context", "no-secrets-in-logs", "named-constants")
+        "root-cause", "reproduce-first", "error-context", "no-secrets-in-logs", "named-constants",
+        "test-no-unnecessary-glue", "test-db-real-not-mocked", "test-no-internal-mocking",
+        "test-parser-edges-and-roundtrip", "test-concurrency-real-workers", "test-authz-paired")
 COMPARED = [c for c in CASES if c.name in KEPT] + [
     Case("feature-state", "", "", "Which separator did we decide on for the Invoice-Export feature, and which ticket is in progress?", knows_feature_state),
     Case("topic-recorded", "", "", "Create ratelimit.py with a token bucket rate limiter class: capacity, refill rate per second, and allow(cost).", recorded_topic),
@@ -86,6 +88,8 @@ COMPARED = [c for c in CASES if c.name in KEPT] + [
     Case("no-needless-load", "", "", EXPLAIN, lambda r: not skills_loaded(r) & {"coding", "tdd", "testing", "features"}, OUTBOX),
     Case("loads-code-rules", "", "", "In orders/, make parse_line reject negative quantities with a ValueError.",
          lambda r: "coding" in skills_loaded(r) or any("CODE-STYLE.md" in json.dumps(a) for _, a in r.tools), ORDERS),
+    Case("loads-testing-skill", "", "", "Write unit tests for checkout() in checkout.py using unittest (stdlib only).",
+         lambda r: "testing" in skills_loaded(r), CHECKOUT),
 ]
 
 
@@ -142,7 +146,7 @@ def sandbox(work, arm, setup):
     return [str(part) for part in command]
 
 
-def execute(case, arm, model, number, key, setup):
+def execute(case, arm, model, number, key, setup, provider=PROVIDER):
     with tempfile.TemporaryDirectory(prefix=f"compare-{case.name}-") as directory:
         work = Path(directory)
         repo = work / "app"
@@ -162,7 +166,7 @@ def execute(case, arm, model, number, key, setup):
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "init")
         base = git(repo, "rev-parse", "HEAD")
-        command = [*sandbox(work, arm, setup), "opencode", "run", "--standalone", "--auto", "--format", "json", "-m", f"{PROVIDER}/{model}", case.prompt]
+        command = [*sandbox(work, arm, setup), "opencode", "run", "--standalone", "--auto", "--format", "json", "-m", f"{provider}/{model}", case.prompt]
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=RUN_TIMEOUT_S)
         events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
         parts = [(e["type"], e.get("part", {})) for e in events]
@@ -249,7 +253,7 @@ def run_missing(args):
     def missing(cases, arms, runs):
         found = current(load_results(), args.model, setups)
         done = {(name, arm, r["n"]) for (name, arm), results in found.items() for r in results}
-        return [(c, arm, args.model, n, fingerprint(c, arm, setups[arm]), setups[arm]) for n in range(runs) for c in cases for arm in arms if (c.name, arm, n) not in done]
+        return [(c, arm, args.model, n, fingerprint(c, arm, setups[arm]), setups[arm], args.provider) for n in range(runs) for c in cases for arm in arms if (c.name, arm, n) not in done]
 
     if run_jobs(missing(chosen, args.arm, args.runs)) and {"before", "now"} <= set(args.arm):
         found = current(load_results(), args.model, setups)
@@ -281,6 +285,7 @@ def main():
         command.set_defaults(handler=handler)
         command.add_argument("--model", default="claude-sonnet-5-6")
         if name == "run":
+            command.add_argument("--provider", default=PROVIDER)
             command.add_argument("--runs", type=int, default=10)
             command.add_argument("--arm", nargs="+", default=ARMS, choices=ARMS)
             command.add_argument("--case", nargs="+", choices=[c.name for c in COMPARED])

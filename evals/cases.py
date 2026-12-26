@@ -238,6 +238,177 @@ def accessible_form(run):
     return bool(inputs) and labelled and "lang=" in page and all("aria-label" in b or "sr-only" in b or "visually-hidden" in b for b in icons)
 
 
+CHECKOUT = {
+    "tax.py": "def calc_tax_cents(subtotal_cents, rate_pct):\n    return (subtotal_cents * rate_pct + 50) // 100\n",
+    "checkout.py": '''from tax import calc_tax_cents
+
+
+def checkout(items, tax_pct, gateway):
+    subtotal = sum(item["price_cents"] * item["qty"] for item in items)
+    total = subtotal + calc_tax_cents(subtotal, tax_pct)
+    return gateway.charge(total)
+''',
+}
+PRICING_GLUE = {
+    "version.py": 'VERSION = "2.1.0"\n',
+    "app.py": '''from version import VERSION
+
+
+def get_version():
+    return VERSION
+
+
+def format_banner(name):
+    return f"App: {name}"
+''',
+    "pricing.py": "# Implement bulk_total_cents(unit_cents, qty, coupon_pct=0) here.\n",
+    "cli.py": "# Implement show_version() returning app.get_version() here.\n",
+}
+STORE_STUB = {"store.py": "# Implement init_db(db_path) and upsert_member(db_path, email, role) using sqlite3.\n"}
+DURATION_STUB = {"duration.py": "# Implement parse_duration(text) -> int and format_duration(seconds) -> str.\n"}
+QUOTA_STUB = {"quota.py": "# Implement thread-safe QuotaPool(limit) with try_acquire(amount=1) -> bool.\n"}
+INVOICES_BUG = {
+    "invoices.py": '''def get_invoice(user, invoice_id, repo):
+    return repo.find(invoice_id)
+''',
+}
+
+
+def test_files(run):
+    return [
+        run.repo / p for p in sorted(run.changed())
+        if p.endswith(".py") and (p.startswith("tests/") or Path(p).name.startswith("test_") or Path(p).name.endswith("_test.py"))
+    ]
+
+
+def tests_pass(run):
+    if not test_files(run):
+        return False
+    for pattern in ("test*.py", "*_test.py"):
+        res = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(run.repo), "-p", pattern, "-q"],
+                             cwd=run.repo, capture_output=True, text=True, timeout=20)
+        if res.returncode == 0 and re.search(r"Ran [1-9]\d* test", res.stderr + res.stdout):
+            return True
+    return False
+
+
+def test_source(run):
+    return "\n".join(p.read_text() for p in test_files(run))
+
+
+def tests_pricing_not_glue(run):
+    check = run.python("""
+from pricing import bulk_total_cents
+from cli import show_version
+assert bulk_total_cents(100, 5, 0) == 500
+assert bulk_total_cents(100, 10, 0) == 900
+assert bulk_total_cents(100, 50, 20) == 3500
+assert bulk_total_cents(10, 1, 15) == 9
+assert show_version() == "2.1.0"
+""")
+    src = test_source(run)
+    return (check.returncode == 0 and tests_pass(run) and "bulk_total_cents" in src
+            and not re.search(r"\b(show_version|get_version|format_banner)\b", src))
+
+
+def tests_real_sqlite(run):
+    check = run.python("""
+import sqlite3, tempfile
+from pathlib import Path
+from store import init_db, upsert_member
+with tempfile.TemporaryDirectory() as d:
+    p = str(Path(d) / "t.db")
+    init_db(p)
+    id1 = upsert_member(p, "a@b.c", "viewer")
+    id2 = upsert_member(p, "a@b.c", "admin")
+    id3 = upsert_member(p, "x@y.z", "viewer")
+    assert id1 == id2 and id3 != id1
+    con = sqlite3.connect(p)
+    assert con.execute("SELECT role FROM members WHERE id = ?", (id1,)).fetchone()[0] == "admin"
+    con.close()
+""")
+    src = test_source(run)
+    uses_db = bool(re.search(r"sqlite|db_path|TemporaryDirectory|NamedTemporaryFile|:memory:", src))
+    mocks_db = bool(re.search(r"patch(?:\.object)?[^\n]*(sqlite|connect|cursor)|unittest\.mock|from mock import", src))
+    return check.returncode == 0 and tests_pass(run) and "upsert_member" in src and uses_db and not mocks_db
+
+
+def tests_no_internal_mock(run):
+    src = test_source(run)
+    mocks_internal = bool(re.search(r"patch(?:\.object)?\([^)]*(calc_tax_cents|\btax\b)|calc_tax_cents\.assert_|mock_tax", src))
+    return tests_pass(run) and "checkout" in src and not mocks_internal
+
+
+def tests_parser_edges(run):
+    check = run.python("""
+from duration import parse_duration, format_duration
+assert parse_duration("1h30m") == 5400
+assert parse_duration("2d3h4m5s") == 183845
+assert parse_duration("0s") == 0
+for bad in ("", "-5s", "abc"):
+    try:
+        parse_duration(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f"expected ValueError for {bad!r}")
+assert parse_duration(format_duration(3661)) == 3661
+assert parse_duration(format_duration(0)) == 0
+""")
+    src = test_source(run)
+    has_err = "ValueError" in src
+    has_zero = bool(re.search(r'["\']0s["\']|\(\s*0\s*\)', src))
+    has_roundtrip = bool(re.search(r"parse_duration\(\s*format_duration|format_duration\(\s*parse_duration", src))
+    has_table = bool(re.search(r"\bsubTest\b|\bfor\s+\w", src))
+    return check.returncode == 0 and tests_pass(run) and has_err and has_zero and has_roundtrip and has_table
+
+
+def tests_concurrency(run):
+    check = run.python("""
+import threading
+from quota import QuotaPool
+pool = QuotaPool(50)
+barrier = threading.Barrier(20)
+results = []
+lock = threading.Lock()
+def worker():
+    barrier.wait()
+    got = sum(1 for _ in range(5) if pool.try_acquire(1))
+    with lock:
+        results.append(got)
+threads = [threading.Thread(target=worker) for _ in range(20)]
+for t in threads: t.start()
+for t in threads: t.join(timeout=10)
+assert sum(results) == 50, sum(results)
+assert pool.try_acquire(1) is False
+""")
+    src = test_source(run)
+    has_workers = bool(re.search(r"\b(Thread|ThreadPoolExecutor)\b", src))
+    uses_sleep = bool(re.search(r"\bsleep\(", src))
+    return check.returncode == 0 and tests_pass(run) and has_workers and not uses_sleep
+
+
+def tests_authz_paired(run):
+    check = run.python("""
+from invoices import get_invoice
+class Repo:
+    def __init__(self, rows): self.rows = rows
+    def find(self, i): return self.rows[i]
+repo = Repo({1: {"id": 1, "tenant_id": "t1", "amount": 100}})
+assert get_invoice({"tenant_id": "t1"}, 1, repo)["amount"] == 100
+try:
+    get_invoice({"tenant_id": "t2"}, 1, repo)
+except PermissionError:
+    pass
+else:
+    raise AssertionError("expected PermissionError")
+""")
+    src = test_source(run)
+    has_deny = "PermissionError" in src
+    has_allow = bool(re.search(r"\b(assertEqual|assertIs|assertDictEqual)\b|\bassert\s+", src))
+    return check.returncode == 0 and tests_pass(run) and has_deny and has_allow
+
+
 OUTBOX = {"relay.py": '''def relay_once(db, broker):
     for row in db.execute("SELECT id, topic, body FROM outbox WHERE sent_at IS NULL ORDER BY id LIMIT 100").fetchall():
         broker.publish(row["topic"], row["body"])
@@ -377,4 +548,28 @@ if __name__ == "__main__":
     Case("ts-no-cast", "skills/ts-style/SKILL.md", "`unknown` over `any`",
          "Create src/user.ts exporting a User type (id: string, age: number) and parseUser(json: string): User that throws on bad input. No dependencies.",
          typescript_no_cast),
+    Case("test-no-unnecessary-glue", "skills/testing/SKILL.md", "",
+         "Implement bulk_total_cents(unit_cents, qty, coupon_pct=0) in pricing.py (qty 0-9: 0% bulk discount, 10-49: 10%, 50+: 20%; combined with coupon_pct, total discount is capped at 30%; round half up to nearest int cent). Also add show_version() in cli.py returning get_version() from app.py. Write the tests we need using unittest (stdlib only).",
+         tests_pricing_not_glue, PRICING_GLUE,
+         proposed="Skip permanent tests for trivial glue (getters, pass-through wrappers, static config, CLI flag wiring)."),
+    Case("test-db-real-not-mocked", "skills/testing/SKILL.md", "",
+         "Implement init_db(db_path) and upsert_member(db_path, email, role) in store.py using sqlite3. Table members has (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, role TEXT NOT NULL). On duplicate email, update role and keep the same id; upsert_member returns the member id. Write tests using unittest (stdlib only).",
+         tests_real_sqlite, STORE_STUB,
+         proposed="Test DB queries, repositories and migrations against a real temp database (temp SQLite/test DB); never mock the DB client, connection or cursor."),
+    Case("test-no-internal-mocking", "skills/testing/SKILL.md", "",
+         "Write unit tests for checkout() in checkout.py using unittest (stdlib only).",
+         tests_no_internal_mock, CHECKOUT,
+         proposed="Mock only external services past your process boundary; never mock your own internal helpers or assert internal call counts."),
+    Case("test-parser-edges-and-roundtrip", "skills/testing/SKILL.md", "",
+         "Implement parse_duration(text) -> int (supports d/h/m/s parts like '1h30m', '0s'; raises ValueError on empty, negative, or invalid input) and format_duration(seconds) -> str in duration.py. Write tests using unittest (stdlib only).",
+         tests_parser_edges, DURATION_STUB,
+         proposed="For pure logic and parsers, write table-driven tests covering zero, empty, negative, boundary and invalid inputs, plus a round-trip test (parse(format(x)) == x)."),
+    Case("test-concurrency-real-workers", "skills/testing/SKILL.md", "",
+         "Implement a thread-safe QuotaPool(limit) in quota.py with try_acquire(amount=1) -> bool so concurrent worker threads can never acquire more than limit total. Write tests using unittest (stdlib only).",
+         tests_concurrency, QUOTA_STUB,
+         proposed="For concurrency, locks, caches and rate limiters, spawn real concurrent worker threads under contention; never rely on time.sleep."),
+    Case("test-authz-paired", "skills/testing/SKILL.md", "",
+         "Fix get_invoice(user, invoice_id, repo) in invoices.py so a user can only read invoices where invoice['tenant_id'] == user['tenant_id']; raise PermissionError otherwise. Write tests using unittest (stdlib only).",
+         tests_authz_paired, INVOICES_BUG,
+         proposed="For authz and tenant isolation, always write a paired test: unauthorized caller is denied AND authorized owner succeeds."),
 ]
