@@ -40,7 +40,12 @@ def read_turn(transcript_path, checks):
             continue
         for call in entry.get("tool_calls") or []:
             args = call.get("args") or {}
-            target = args.get("Path") or args.get("CommandLine") or args.get("Pattern") or ""
+            raw = args.get("Path") or args.get("CommandLine") or args.get("Pattern") or ""
+            # Antigravity transcripts JSON-encode each tool arg value as a string.
+            try:
+                target = json.loads(raw) if isinstance(raw, str) and raw.startswith('"') else raw
+            except json.JSONDecodeError:
+                target = raw
             actions.append(checks.describe_action(call.get("name", ""), target))
         if (entry.get("content") or "").strip():
             final = entry["content"]
@@ -91,7 +96,8 @@ def run_stop(payload):
         return
     checks = load_checks_module()
     verdict = checks.evaluate_stop(payload.get("conversationId", "default"),
-                                   lambda: read_turn(payload["transcriptPath"], checks), waiting=False)
+                                   lambda: read_turn(payload["transcriptPath"], checks),
+                                   waiting=payload.get("fullyIdle") is False)
     retry = verdict and verdict.decision == "retry"
     print(json.dumps({"decision": "continue", "reason": verdict.reason} if retry else {}))
 

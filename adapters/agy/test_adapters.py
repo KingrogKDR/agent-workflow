@@ -122,6 +122,30 @@ class ChecksAgyTest(unittest.TestCase):
         self.assertIn("run_command: pytest", actions)
         self.assertEqual(final, "all done")
 
+    def test_quoted_transcript_args_trigger_post_review_check(self):
+        entries = [
+            {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "fix bug"},
+            {"type": "PLANNER_RESPONSE", "tool_calls": [
+                {"name": "edit_file", "args": {"Path": json.dumps("/repo/app.py")}},
+                {"name": "read_file", "args": {"Path": json.dumps("/s/code-review/SKILL.md")}},
+                {"name": "edit_file", "args": {"Path": json.dumps("/repo/app.py")}},
+                {"name": "run_command", "args": {"CommandLine": json.dumps('echo "hi"')}},
+            ]},
+            {"type": "PLANNER_RESPONSE", "content": "done"},
+        ]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
+            handle.write("\n".join(json.dumps(e) for e in entries) + "\n")
+            transcript_path = handle.name
+        try:
+            checks = checks_agy.load_checks_module()
+            turn = checks_agy.read_turn(transcript_path, checks)
+        finally:
+            os.unlink(transcript_path)
+        self.assertEqual(turn.actions[0], "edit_file: /repo/app.py")
+        self.assertEqual(turn.actions[3], 'run_command: echo "hi"')
+        self.assertTrue(checks.is_edit(turn.actions[0]))
+        self.assertTrue(checks.missing_review(turn, checks.MIN_REVIEWED_LINES))
+
     def test_run_stop_runs_completion_review_when_repo_checks_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = os.path.join(tmp, "repo")
@@ -143,7 +167,12 @@ class ChecksAgyTest(unittest.TestCase):
             with mock.patch.object(checks_agy, "load_checks_module", return_value=checks):
                 with mock.patch.object(checks, "review_completion", return_value=["forgot tests"]) as review:
                     with contextlib.redirect_stdout(buf):
-                        checks_agy.run_stop({"conversationId": session_id, "transcriptPath": transcript_path})
+                        checks_agy.run_stop({"conversationId": session_id, "transcriptPath": transcript_path, "fullyIdle": False})
+                    self.assertEqual(json.loads(buf.getvalue()), {})
+                    review.assert_not_called()
+                    buf = io.StringIO()
+                    with contextlib.redirect_stdout(buf):
+                        checks_agy.run_stop({"conversationId": session_id, "transcriptPath": transcript_path, "fullyIdle": True})
             out = json.loads(buf.getvalue())
             self.assertEqual(out.get("decision"), "continue")
             self.assertIn("forgot tests", out.get("reason", ""))
