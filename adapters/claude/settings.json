@@ -83,5 +83,32 @@
   },
   "autoCompactEnabled": false,
   "autoCompactWindow": 200000,
-  "cleanupPeriodDays": 7
+  "cleanupPeriodDays": 7,
+  "skillOverrides": {
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:docx": "name-only",
+    "anthropic-skills:pdf": "name-only",
+    "anthropic-skills:pptx": "name-only",
+    "anthropic-skills:xlsx": "name-only",
+    "claude-api": "off",
+    "claude-approvals": "off",
+    "dataviz": "name-only",
+    "eval-builder": "off",
+    "fewer-permission-prompts": "off",
+    "init": "off",
+    "keybindings-help": "off",
+    "loop": "off",
+    "plugin-authoring": "off",
+    "run": "off",
+    "schedule": "off",
+    "update-config": "off"
+  }
 }
