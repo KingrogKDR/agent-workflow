@@ -16,7 +16,7 @@ Each probe tests one Phase 3 prediction; change one variable at a time. Prefer a
 
 ## 5. Fix and regression test
 
-Fix and test to [`../CODE-STYLE.md`](../CODE-STYLE.md); a fixed bug deserves a test. Write it **before the fix**, at a **correct seam**: one where the test exercises the real bug pattern as it occurs at the call site. A too-shallow seam (a single-caller test for a bug that needs several callers, a unit test that can't replicate the triggering chain) gives false confidence. No correct seam is itself the finding: the architecture prevents locking the bug down; note it for Phase 6.
+Fix and test to [`../coding/CODE-STYLE.md`](../coding/CODE-STYLE.md) and [`../testing/SKILL.md`](../testing/SKILL.md); a fixed bug deserves a test. Write it **before the fix**, at a **correct seam**: one where the test exercises the real bug pattern as it occurs at the call site. A too-shallow seam (a single-caller test for a bug that needs several callers, a unit test that can't replicate the triggering chain) gives false confidence. No correct seam is itself the finding: the architecture prevents locking the bug down; note it for Phase 6.
 
 At a correct seam:
 

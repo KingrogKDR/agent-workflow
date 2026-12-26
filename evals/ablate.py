@@ -55,9 +55,11 @@ def instructions(case, arm):
         return ""
     if arm == "rule":
         return rule_text(case)
-    texts = [(ROOT / path).read_text() for path in ("AGENTS.md", "skills/coding/SKILL.md", "skills/CODE-STYLE.md")]
+    texts = [(ROOT / path).read_text() for path in ("AGENTS.md", "skills/coding/SKILL.md", "skills/coding/CODE-STYLE.md")]
     if case.source.startswith("skills/ts-style"):
         texts.append((ROOT / case.source).read_text())
+    if case.source.startswith("skills/testing"):
+        texts.extend((ROOT / path).read_text() for path in ("skills/testing/SKILL.md", "skills/testing/KINDS.md"))
     return "\n\n".join(texts)
 
 

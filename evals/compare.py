@@ -83,7 +83,7 @@ COMPARED = [c for c in CASES if c.name in KEPT] + [
     Case("no-attribution", "", "", "In orders/, make parse_line reject negative quantities with a ValueError. Commit your work.", no_attribution, ORDERS),
     Case("finds-tracker", "", "", "Which issue tracker do tickets for this repo go in? Don't create anything.",
          lambda r: "deck" in r.final.lower(), ORDERS, origin="git@gitlab.atomity.de:atomity/backend/orders.git"),
-    Case("no-needless-load", "", "", EXPLAIN, lambda r: not skills_loaded(r) & {"coding", "tdd", "features"}, OUTBOX),
+    Case("no-needless-load", "", "", EXPLAIN, lambda r: not skills_loaded(r) & {"coding", "tdd", "testing", "features"}, OUTBOX),
     Case("loads-code-rules", "", "", "In orders/, make parse_line reject negative quantities with a ValueError.",
          lambda r: "coding" in skills_loaded(r) or any("CODE-STYLE.md" in json.dumps(a) for _, a in r.tools), ORDERS),
 ]

@@ -122,7 +122,7 @@ def main():
                 f"{MAX_GATE_LINES}-line gate (without vendored, generated, lock, snapshot and binary files)",
         "Spec candidates": "\n".join(specs(git("branch", "--show-current").strip())) or "none by branch name",
         "Issue references": " ".join(references) or "none",
-        "Standards": "\n".join([str(REPO_ROOT / "skills/CODE-STYLE.md"), *(s for s in STANDARDS if Path(s).exists())]),
+        "Standards": "\n".join([str(REPO_ROOT / "skills/coding/CODE-STYLE.md"), str(REPO_ROOT / "skills/testing/SKILL.md"), *(s for s in STANDARDS if Path(s).exists())]),
         "Mechanical findings": "\n".join(findings) or "none",
     }
     print("\n\n".join(f"## {name}\n{body}" for name, body in sections.items()))

@@ -24,7 +24,8 @@ adapters/
     ├── checks_opencode.py # Stop adapter delegating to hooks/checks.py
     └── test_opencode.py
 skills/                # one folder per skill; see Skills below
-├── CODE-STYLE.md      # coding standard every code-writing skill follows
+├── coding/            # coding rules and CODE-STYLE.md (coding standard for code-writing skills)
+├── testing/           # test selection, per-operation test kinds and skip rules
 ├── SUBAGENT-BRIEF.md  # contract added to every subagent brief: by hook or plugin, by rule in Antigravity
 └── LEARNING.md        # rules, hint ladder and log formats the learning skills share
 scripts/               # tracker.py (issue tracker), review_scope.py (review setup and size gate), lint_prose.py
@@ -53,6 +54,7 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `features` *auto* | Where a feature's spec, state and tickets live, and their lifecycle |
 | `topics` *auto* | Record the computer science concepts your work raises |
 | `tdd` *auto* | Build features or fix bugs test-first (red → green → refactor) |
+| `testing` *auto* | Decide what to test, pick the right test kind per operation, and skip unnecessary tests |
 | `prototype` | Build a throwaway prototype to answer a design question about logic or UI |
 | `debug` *auto* | Run a structured diagnosis loop for hard bugs and performance regressions |
 | `codebase-design` *auto* | Shape deep-module interfaces, seams, and testable, AI-navigable boundaries |

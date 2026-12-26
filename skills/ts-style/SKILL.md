@@ -4,7 +4,7 @@ description: "TypeScript type-system, boundary, and runtime best practices; use 
 paths: ["**/*.ts", "**/*.tsx"]
 ---
 
-Follow [`../CODE-STYLE.md`](../CODE-STYLE.md) plus these TypeScript rules:
+Follow [`../coding/CODE-STYLE.md`](../coding/CODE-STYLE.md) plus these TypeScript rules:
 
 | Rule | Summary |
 |---|---|

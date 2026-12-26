@@ -5,7 +5,7 @@ description: "Test-driven development: use when the user wants to build features
 
 TDD is the **red → green** loop. Every section below applies on every cycle: consult it before and during the loop.
 
-Before the first cycle, read [`../CODE-STYLE.md`](../CODE-STYLE.md): its **Tests** section decides which behaviours get a test at all. Read `GLOSSARY.md`, if any, so test names and interfaces use the domain's vocabulary, and respect ADRs in the area.
+Before the first cycle, call the Skill tool with "testing" to decide what gets a test and which test kind fits, and read [`../coding/CODE-STYLE.md`](../coding/CODE-STYLE.md) for code style. Read `GLOSSARY.md`, if any, for domain vocabulary, and respect ADRs in the area.
 
 ## Good tests
 
@@ -15,7 +15,7 @@ A test verifies behaviour through a public interface and reads like a specificat
 
 A **seam** is the public boundary where a test observes behaviour; tests live at seams, never against internals.
 
-Before writing any test, list the seams under test, each with a one-line note on what it catches and what it misses, and confirm them with the user ("What's the public interface, and which seams should we test?"). Propose a seam only for a behaviour `CODE-STYLE.md`'s **Tests** section says deserves a test. Write tests only at confirmed seams.
+Before writing any test, list the seams with what each catches and misses, and confirm them with the user. Propose a seam only for a behaviour the testing skill says deserves a test, and name the test kind for each seam. Write tests only at confirmed seams.
 
 When the interface's shape is itself in question (module depth, where the seam belongs, what it exposes), call the Skill tool with "codebase-design" and consult its vocabulary as reference, not a session to run.
 

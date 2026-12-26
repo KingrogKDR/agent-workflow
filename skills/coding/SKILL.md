@@ -3,7 +3,7 @@ name: coding
 description: "Rules for any code, config or dotfile change: load before planning or making the first edit. Not for questions."
 ---
 
-Before the first edit, read [`../CODE-STYLE.md`](../CODE-STYLE.md).
+Before the first edit, read [`CODE-STYLE.md`](CODE-STYLE.md).
 
 - **Steerable.** A change to more than 3 files, or one that breaks existing callers, needs an approved plan first: present it and stop until the user approves. Do smaller requests directly. Write the approved file list to `<git-root>/.scratch/scope` (link `.scratch` as [`features`](../features/SKILL.md) says). State your assumptions. When only part of a request is ambiguous, ask about that part and finish the rest. Commit each slice on its own. Before reporting a non-trivial code change done, run the `code-review` skill once, and once more on the fixes; list what the second review still finds.
 - **Root cause.** A **shortcut** hides the symptom while the cause stays: a guard around bad state, a sleep for a race, a skipped test, a special case for one input, a disabled check. Taking one is the user's call: stop and give the root cause, the full fix's cost, the shortcut and its debt. An approved one gets a follow-up issue in the tracker `python3 /home/kingrog/Documents/agent-workflow/scripts/tracker.py` names, a `TODO(#<n>): <what's left, why>` at the site and a line in STATE.md. When 2+ fixes sharing a premise fail, test the premise before writing another.

@@ -18,7 +18,7 @@ Take the first that exists: a path the user passed; a spec candidate that matche
 
 ## 3. Gather the standards
 
-The standards files the script lists, plus any other repo file documenting how code should be written, plus the smell baseline [`SMELLS.md`](SMELLS.md). [`CODE-STYLE.md`](../CODE-STYLE.md) binds like a repo standard; where a repo standard conflicts with it, the repo wins on that point.
+The standards files the script lists, plus any other repo file documenting how code should be written, plus the smell baseline [`SMELLS.md`](SMELLS.md). [`CODE-STYLE.md`](../coding/CODE-STYLE.md) and [`testing/SKILL.md`](../testing/SKILL.md) bind like repo standards; where a repo standard conflicts with them, the repo wins on that point.
 
 ## 4. Spawn both sub-agents
 

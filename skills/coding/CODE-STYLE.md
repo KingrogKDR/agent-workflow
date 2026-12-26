@@ -1,6 +1,6 @@
 # Code style
 
-The user's standard for code and tests an agent writes, changes or reviews. A repo's enforced tooling and documented conventions win over this file; this file wins over the language community's conventions. In a repo with an established style, match it.
+The user's standard for code an agent writes, changes or reviews. A repo's enforced tooling and documented conventions win over this file; this file wins over the language community's conventions. In a repo with an established style, match it.
 
 ## Self-documenting code
 
@@ -56,11 +56,3 @@ Judgement calls:
 ## Dependencies
 
 Add a third-party package only when the standard library or about 50 lines of your own code cannot do the job, and only one that is maintained, widely used and license-compatible. Pin it through the lockfile. Wrap it at the trust boundary, so its types never cross your module's interface. The PR description says why it was added.
-
-## Tests
-
-Test a behaviour only where it is definitive and must not regress: a public contract or wire format, a data migration, money, security, a behaviour that is hard to revoke once shipped, a fixed bug, and logic a reader cannot verify by eye (a parser, a state machine, a calculation, concurrency). Wiring, trivial code and third-party behaviour get no tests.
-
-Breaking the behaviour fails the test; refactoring internals keeps it green. Assert error types or codes rather than message prose, and pair every "never happens" test with a "does happen" test that proves the trigger path is live.
-
-A harness, script, fake or fixture built only to verify a change stays in `/tmp/scratch/<repo-name>/`. It is committed only when a test the spec asks for needs it, or the spec names it as a deliverable.
