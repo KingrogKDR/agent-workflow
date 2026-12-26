@@ -130,6 +130,7 @@ class ChecksAgyTest(unittest.TestCase):
                 {"name": "read_file", "args": {"Path": json.dumps("/s/code-review/SKILL.md")}},
                 {"name": "edit_file", "args": {"Path": json.dumps("/repo/app.py")}},
                 {"name": "run_command", "args": {"CommandLine": json.dumps('echo "hi"')}},
+                {"name": "run_command", "args": {"CommandLine": '"echo hi\n<truncated 10 bytes>'}},
             ]},
             {"type": "PLANNER_RESPONSE", "content": "done"},
         ]
@@ -143,6 +144,7 @@ class ChecksAgyTest(unittest.TestCase):
             os.unlink(transcript_path)
         self.assertEqual(turn.actions[0], "edit_file: /repo/app.py")
         self.assertEqual(turn.actions[3], 'run_command: echo "hi"')
+        self.assertEqual(turn.actions[4], 'run_command: "echo hi\n<truncated 10 bytes>')
         self.assertTrue(checks.is_edit(turn.actions[0]))
         self.assertTrue(checks.missing_review(turn, checks.MIN_REVIEWED_LINES))
 
