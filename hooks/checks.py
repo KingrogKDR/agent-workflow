@@ -5,7 +5,7 @@ Modes, each reading its hook payload on stdin:
   snapshot  UserPromptSubmit: fingerprints the working tree, so `stop` can tell whether the turn changed it.
   file      PostToolUse on Edit/Write/MultiEdit: formats and lints the edited file.
   stop      Stop: typechecks, lints and tests every project the turn touched, checks the change was
-            reviewed, then has Haiku compare the user's request with what the agent did.
+            reviewed and its commits follow the repo's style, then has Haiku compare the user's request with what the agent did.
   brief     SubagentStart: hands every subagent the contract in skills/SUBAGENT-BRIEF.md.
 
 The OpenCode and Antigravity adapters call `snapshot` and `evaluate_stop` with their own transcripts.
@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Literal, NamedTuple
 
 STATE_DIR = "/tmp/claude-checks"
@@ -35,6 +36,8 @@ TARGET_LIMIT = 1000  # characters per tool call; a shorter cut hid the test runs
 CODE_EXTENSIONS = JS_EXTENSIONS | {".go", ".py", ".rs", ".java", ".kt", ".sql", ".sh", ".c", ".cpp", ".h"}
 MIN_REVIEWED_LINES = 30  # changed code lines below which a change is trivial and needs no review
 MAX_REVIEWS = 2  # one review, and one of the fixes it led to
+CONVENTIONAL_COMMIT = re.compile(r"^(feat|fix|docs|chore|refactor|test|ci|build|perf|style|revert)(\([^)]*\))?!?: \S|^Revert \"")
+STYLE_SAMPLE = 100  # earlier commits read to learn the repo's message style
 SUBAGENT_BRIEF = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "skills", "SUBAGENT-BRIEF.md")
 REVIEW_PROMPT = """You check whether an AI coding agent finished what the user asked in this turn.
 
@@ -278,6 +281,23 @@ def changed_code_lines(repo, since_tree):
     return total
 
 
+def off_style_commits(repo, since, *selection):
+    """(hash, author time, subject) of commits after `since` that break Conventional Commits, in a repo whose earlier ones mostly follow it."""
+    earlier = run(["git", "log", f"-{STYLE_SAMPLE}", "--no-merges", "--format=%s", since], repo).stdout.splitlines()
+    if 2 * sum(bool(CONVENTIONAL_COMMIT.match(s)) for s in earlier) <= len(earlier):
+        return []
+    log = run(["git", "log", "--no-merges", "--format=%h %at %s", f"^{since}", *selection], repo).stdout.splitlines()
+    commits = [line.split(" ", 2) for line in log]
+    return [(commit, int(written), subject) for commit, written, subject in commits if not CONVENTIONAL_COMMIT.match(subject)]
+
+
+def misnamed_commits(repo, state):
+    """Reports this turn's own commits that break the repo's style; pushed ones stay, as renaming them rewrites shared history."""
+    found = [f"{commit} {subject}" for commit, written, subject in off_style_commits(repo, state["head"], "HEAD", "--not", "--remotes")
+             if written >= state["started"]]
+    return ["This repo uses Conventional Commits (`type(scope): summary`). Reword these unpushed commits:\n" + "\n".join(found)] if found else []
+
+
 def is_edit(action):
     tool, _, target = action.partition(": ")
     return (tool.lower() in ("edit", "write", "multiedit", "edit_file", "write_file")
@@ -317,7 +337,7 @@ def snapshot(payload):
     if repo:
         head = run(["git", "rev-parse", "HEAD"], repo).stdout.strip()
         save_state(payload["session_id"], {"repo": repo, "fingerprint": tree_fingerprint(repo), "head": head,
-                                          "tree": tree_snapshot(repo), "blocks": 0})
+                                          "tree": tree_snapshot(repo), "started": int(time.time()), "blocks": 0})
 
 
 def check_file(payload):
@@ -353,7 +373,8 @@ def evaluate_stop(session_id, read_turn, waiting):
         problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
     if not problems and (turn := read_turn()):
         problems = missing_review(turn, changed_code_lines(repo, state["tree"]))
-        problems += ["Not finished: " + gap for gap in review_completion(turn)]
+        problems += misnamed_commits(repo, state)
+        problems = problems or ["Not finished: " + gap for gap in review_completion(turn)]
     if problems and state["blocks"] < MAX_STOP_BLOCKS:
         state["blocks"] += 1
         save_state(session_id, state)

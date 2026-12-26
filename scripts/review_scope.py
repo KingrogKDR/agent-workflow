@@ -12,6 +12,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "hooks"))
+from checks import off_style_commits  # noqa: E402  (needs the path above)
 from guard import SHORTCUT_MARKERS, UNLINKED_TODO  # noqa: E402  (needs the path above)
 
 FEATURES = Path.home() / "Documents/Obsidian/features"
@@ -19,8 +20,6 @@ STANDARDS = ("CODING_STANDARDS.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md",
 UNREVIEWED = re.compile(r"(^|/)(vendor|node_modules|__snapshots__)/|\.snap$|\.min\.\w+$|(^|/)(package-lock\.json|npm-shrinkwrap\.json|go\.sum"
                         r"|[\w.-]*[.-]lock(\.\w+)?)$")
 GENERATED = re.compile(r"Code generated .* DO NOT EDIT|@generated")
-CONVENTIONAL_COMMIT = re.compile(r"^(feat|fix|docs|chore|refactor|test|ci|build|perf|style|revert)(\([^)]*\))?!?: \S")
-STYLE_SAMPLE = 100  # earlier commits read to learn the repo's message style
 MAX_GATE_LINES = 400
 MAX_FILE_LINES = 1000
 COMMENTED_CODE = re.compile(r"^\s*(//|#)\s*(if\s*\(.*|for\s*\(.*|return\b.*;|(const|let|var|func|def|import)\s+\w+.*[({=;:].*|[\w.]+\(.*\);?)\s*$")
@@ -93,12 +92,7 @@ def mechanical_findings(diff_range, head, files):
 
 
 def commit_style_findings(fixed, head):
-    """Subjects that break Conventional Commits, in a repo where most earlier ones follow it."""
-    earlier = git("log", f"-{STYLE_SAMPLE}", "--no-merges", "--format=%s", fixed).splitlines()
-    if 2 * sum(bool(CONVENTIONAL_COMMIT.match(s)) for s in earlier) <= len(earlier):
-        return []
-    subjects = git("log", "--no-merges", "--format=%h %s", f"{fixed}..{head}").splitlines()
-    return [f"commit {s}: not a Conventional Commits subject" for s in subjects if not CONVENTIONAL_COMMIT.match(s.split(" ", 1)[1])]
+    return [f"commit {commit} {subject}: not a Conventional Commits subject" for commit, _, subject in off_style_commits(".", fixed, head)]
 
 
 def specs(branch):

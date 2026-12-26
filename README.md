@@ -97,7 +97,7 @@ You do the thinking; the agent asks, hints and checks. Each skill follows [`skil
 | Standard | Covers | How it holds |
 |---|---|---|
 | ISO 24495-1:2023, plain language | Replies, commits, PRs, docs | Rule in `AGENTS.md` |
-| Conventional Commits 1.0.0 | Commit messages, unless a repo's history differs | Rule in the `coding` skill; `scripts/review_scope.py` reports breaches at review |
+| Conventional Commits 1.0.0 | Commit messages, unless a repo's history differs | Rule in the `coding` skill; the stop check sends an agent back once to reword its unpushed commits, and `scripts/review_scope.py` reports breaches at review |
 | SemVer 2.0.0 | Version numbers | Default behaviour, tested on Sonnet |
 | RFC 3339, in UTC | Dates and times in data and logs | Default behaviour, tested on Sonnet |
 | WCAG 2.2 AA | User interfaces | Default behaviour, tested on Sonnet with one form (labels, names, language) |

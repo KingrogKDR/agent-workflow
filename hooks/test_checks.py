@@ -109,5 +109,62 @@ class EvaluateStopTest(unittest.TestCase):
         self.assertIsNone(self.judge(gaps=["gap"]))
 
 
+class CommitStyleTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.repo = directory.name
+        self.git("init", "-q", "-b", "main")
+        self.session = f"test-commits-{os.getpid()}"
+        self.addCleanup(lambda: os.unlink(checks.state_path(self.session)))
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", self.repo, *args], check=True, capture_output=True)
+
+    def commit(self, subject, *options):
+        self.git("commit", "-q", "--allow-empty", "-m", subject, *options)
+
+    def problems(self, history, *work):
+        """What the stop check reports after a turn that ran `work` on a repo with this history."""
+        for subject in history:
+            self.commit(subject)
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+        for step in work:
+            step()
+        with mock.patch.object(checks, "review_completion", return_value=[]):
+            verdict = checks.evaluate_stop(self.session, lambda: turn(COMMIT), waiting=False)
+        return verdict.problems if verdict else []
+
+    def test_reports_only_the_subject_that_breaks_the_style(self):
+        found = self.problems(["feat: a", "fix: b"], lambda: self.commit("Tweak things"), lambda: self.commit("fix(app): correct y"))
+        self.assertEqual(len(found), 1)
+        self.assertIn("Tweak things", found[0])
+        self.assertNotIn("correct y", found[0])
+
+    def test_a_finding_survives_a_failing_completion_review(self):
+        self.commit("feat: a")
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+        self.commit("Tweak things")
+        with mock.patch.object(checks, "review_completion", side_effect=RuntimeError("usage limit")):
+            verdict = checks.evaluate_stop(self.session, lambda: turn(COMMIT), waiting=False)
+        self.assertEqual(verdict.decision, "retry")
+
+    def test_a_repo_with_another_style_is_left_alone(self):
+        self.assertEqual(self.problems(["Add a", "Add b"], lambda: self.commit("Tweak things")), [])
+
+    def test_a_revert_keeps_the_subject_git_gives_it(self):
+        self.assertEqual(self.problems(["feat: a"], lambda: self.commit('Revert "feat: a"')), [])
+
+    def test_a_commit_written_before_the_turn_is_left_alone(self):
+        self.assertEqual(self.problems(["feat: a"], lambda: self.commit("Old work", "--date=2020-01-01T00:00:00Z")), [])
+
+    def test_a_commit_from_just_before_the_turn_is_left_alone(self):
+        self.assertEqual(self.problems(["feat: a", "feat: b", "Tweak things"], lambda: self.commit("fix: c")), [])
+
+    def test_a_pushed_commit_is_left_alone(self):
+        self.assertEqual(self.problems(["feat: a"], lambda: self.commit("Tweak things"),
+                                       lambda: self.git("update-ref", "refs/remotes/origin/main", "HEAD")), [])
+
+
 if __name__ == "__main__":
     unittest.main()
