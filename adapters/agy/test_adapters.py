@@ -63,7 +63,7 @@ class GuardAgyTest(unittest.TestCase):
             {},
         )
         ask = run_guard_agy({"toolCall": {"name": "run_command", "args": {"CommandLine": "cat .env"}}, "cwd": self.repo})
-        self.assertEqual(ask.get("decision"), "ask")
+        self.assertEqual(ask.get("decision"), "force_ask")
         deny = run_guard_agy(
             {"toolCall": {"name": "run_command", "args": {"CommandLine": "git reset --hard"}}, "cwd": self.repo}
         )
@@ -74,7 +74,7 @@ class GuardAgyTest(unittest.TestCase):
             "toolCall": {"name": "read_file", "args": {"Path": os.path.expanduser("~/.ssh/id_ed25519")}},
             "cwd": self.repo,
         })
-        self.assertEqual(secret.get("decision"), "ask")
+        self.assertEqual(secret.get("decision"), "force_ask")
 
         single_edit = run_guard_agy({
             "toolCall": {
@@ -87,7 +87,7 @@ class GuardAgyTest(unittest.TestCase):
 
     def test_adapter_crash_fails_closed(self):
         out = run_guard_agy("not json")
-        self.assertEqual(out.get("decision"), "ask")
+        self.assertEqual(out.get("decision"), "force_ask")
         self.assertIn("crashed", out.get("reason", ""))
 
 

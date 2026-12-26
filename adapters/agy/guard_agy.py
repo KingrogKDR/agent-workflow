@@ -55,9 +55,11 @@ def evaluate(payload):
         return {}
     hook_out = json.loads(out).get("hookSpecificOutput") or {}
     # Antigravity has no non-blocking note, and an advisory one is not worth a prompt, so notes are dropped.
+    # Antigravity's "ask" yields to cached and auto approvals; "force_ask" forces a prompt.
     if "permissionDecision" in hook_out:
+        decision = hook_out["permissionDecision"]
         return {
-            "decision": hook_out["permissionDecision"],
+            "decision": "force_ask" if decision == "ask" else decision,
             "reason": hook_out.get("permissionDecisionReason", ""),
         }
     return {}
@@ -67,9 +69,9 @@ def main():
     try:
         print(json.dumps(evaluate(json.load(sys.stdin))))
     except Exception as error:
-        # User PreToolUse hooks fail open on error in Antigravity, so catch and ask explicitly.
+        # User PreToolUse hooks fail open on error in Antigravity, so catch and force a prompt explicitly.
         print(json.dumps({
-            "decision": "ask",
+            "decision": "force_ask",
             "reason": f"The guard adapter crashed ({type(error).__name__}: {error}), so it could not check this: approve only if it is safe.",
         }))
 
