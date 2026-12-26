@@ -52,6 +52,9 @@ METADATA_COMMANDS = {"ls", "stat", "wc", "test", "[", "[[", "ln", "chmod", "touc
 FILTERS = {"grep", "rg", "sed", "cut", "awk", "wc"}
 REBUILDABLE = {"node_modules", "__pycache__", ".venv", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", "dist", "target"}
 SECRET_NAME = re.compile(r"token|secret|passw|credential|api.?key|private", re.I)
+VARIABLE_NAME = re.compile(r"[A-Za-z]{3}")
+# Filters that keep only the names of an environment listing: cut -d= -f1, awk -F= '{print $1}', sed 's/=.*//'.
+NAMES_ONLY = re.compile(r"^(-d=-f1|-f1-d=|-F=\{print ?[$\x01]1\}|s/=\.\*//)$")
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag"}
 RECURSIVE_SEARCH = {"rg", "ag"}  # Recursive without a flag.
 # Per command, the options whose value is a pattern, glob, number or output rather than a file to open.
@@ -113,9 +116,13 @@ def is_disposable(path):
     return path is not None and (os.path.realpath(path) + "/").startswith(DISPOSABLE)
 
 
-def is_secret(path):
+def in_secret_directory(path):
     path = os.path.realpath(os.path.expanduser(path))
-    return bool(SECRET_FILE.search(path)) or any(path == d or path.startswith(d + "/") for d in SECRET_DIRS)
+    return any(path == d or path.startswith(d + "/") for d in SECRET_DIRS)
+
+
+def is_secret(path):
+    return bool(SECRET_FILE.search(os.path.realpath(os.path.expanduser(path)))) or in_secret_directory(path)
 
 
 def resolve(directory, word):
@@ -267,7 +274,12 @@ def hides_secrets(printer, piped_to):
     letters, longs = options(piped_to[1:])
     if piped_to[0] == "wc" or piped_to[0] in ("grep", "rg") and (letters & {"c", "q"} or longs & {"--count", "--quiet"}):
         return True
-    return os.path.basename(printer[0]) == "printenv" and not any(SECRET_NAME.search(word) for word in piped_to[1:])
+    if os.path.basename(printer[0]) != "printenv":
+        return False
+    if piped_to[0] not in ("grep", "rg"):
+        return bool(NAMES_ONLY.match("".join(piped_to[1:])))
+    patterns = operands(piped_to[1:])
+    return "v" not in letters and bool(patterns) and all(VARIABLE_NAME.search(p) and not SECRET_NAME.search(p) for p in patterns)
 
 
 def strip_prefixes(argv):
@@ -358,7 +370,8 @@ def check_call(directory, argv, redirects):
     name, args = os.path.basename(argv[0]), argv[1:]
     found = []
     files = file_words(name, args)
-    secrets = [w for w in files + redirects if (path := resolve(directory, w)) and is_secret(path)]
+    guarded = in_secret_directory if name == "rm" else is_secret  # rm shows nothing; only losing the user's own keys matters.
+    secrets = [w for w in files + redirects if (path := resolve(directory, w)) and guarded(path)]
     if secrets:
         found.append(ask(f"This command touches a secret (`{secrets[0]}`): approve only if exposing it is intended."))
     letters, longs = options(args)
@@ -433,6 +446,8 @@ def check_git(directory, name, args):
         found.append(deny(f"force-push to or deletion of the default branch `{branch}` destroys shared history"))
     if sub == "push" and forced and not resolved:
         found.append(ask("This force-pushes from a repo the guard cannot identify: approve if it is not the default branch."))
+    if sub == "push" and deletes and not resolved and {"main", "master"} & {a.split(":")[-1] for a in judged}:
+        found.append(ask("This deletes a remote `main` or `master` from a repo the guard cannot identify: approve if it is not the default branch."))
     if is_disposable(repo):
         return found
     return found + ([loss] if (loss := discarded_work(repo if resolved else None, sub, args, letters, longs)) else [])

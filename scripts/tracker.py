@@ -48,6 +48,12 @@ def declared(root):
     return None
 
 
+def named_first(line):
+    """The known tracker a declaration starts with, or None: a later name may be a mirror or a former tracker."""
+    match = re.search(rf"Issue tracker:\W*(?:(?:the|our|nextcloud)\s+)*({'|'.join(CONVENTIONS)})\b", line, re.I)
+    return match[1].lower() if match else None
+
+
 def detect(origin):
     if DECK_ORIGIN.search(origin):
         return "deck"
@@ -61,7 +67,7 @@ def detect(origin):
 def main():
     root = git("rev-parse", "--show-toplevel")
     if root and (line := declared(Path(root))):
-        known = next((kind for kind in CONVENTIONS if re.search(rf"\b{kind}\b", line, re.I)), None)
+        known = named_first(line)
         print("\n".join([f"Declared by the repo: {line}", *([CONVENTIONS[known]] if known else []), COMMON]))
         return
     origin = git("remote", "get-url", "origin")

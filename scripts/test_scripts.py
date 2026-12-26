@@ -125,6 +125,13 @@ class TrackerTest(unittest.TestCase):
             Path(directory, "AGENTS.md").write_text("Issue tracker: Linear, team ABC\n")
             self.assertEqual(tracker.declared(Path(directory)), "Issue tracker: Linear, team ABC")
 
+    def test_conventions_follow_the_tracker_named_first(self):
+        cases = {"Issue tracker: GitLab (GitHub is only a mirror)": "gitlab", "- **Issue tracker:** Nextcloud Deck": "deck",
+                 "Issue tracker: GitHub Issues": "github", "Issue tracker: Linear, mirrored to GitHub": None}
+        for line, kind in cases.items():
+            with self.subTest(line):
+                self.assertEqual(tracker.named_first(line), kind)
+
 
 if __name__ == "__main__":
     unittest.main()
