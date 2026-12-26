@@ -42,7 +42,13 @@ def read_turn(transcript_path, checks):
             args = call.get("args") or {}
             raw = args.get("Path") or args.get("CommandLine") or args.get("Pattern") or ""
             # Antigravity transcripts JSON-encode tool arg values as strings; compact ones truncate long values without a closing quote.
-            target = json.loads(raw) if isinstance(raw, str) and raw.startswith('"') and raw.endswith('"') else raw
+            if isinstance(raw, str) and raw.startswith('"') and raw.endswith('"'):
+                try:
+                    target = json.loads(raw)
+                except json.JSONDecodeError as error:
+                    raise ValueError(f"decode tool arg for {call.get('name', '')} in {transcript_path}: {error}") from error
+            else:
+                target = raw
             actions.append(checks.describe_action(call.get("name", ""), target))
         if (entry.get("content") or "").strip():
             final = entry["content"]

@@ -92,6 +92,14 @@ class GuardAgyTest(unittest.TestCase):
 
 
 class ChecksAgyTest(unittest.TestCase):
+    def read_entries(self, entries):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
+            handle.write("\n".join(json.dumps(e) for e in entries) + "\n")
+            transcript_path = handle.name
+        self.addCleanup(os.unlink, transcript_path)
+        checks = checks_agy.load_checks_module()
+        return checks_agy.read_turn(transcript_path, checks), checks, transcript_path
+
     def test_turn_summary_parses_latest_explicit_user_turn(self):
         entries = [
             {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "first request"},
@@ -107,14 +115,7 @@ class ChecksAgyTest(unittest.TestCase):
             {"type": "GENERIC", "content": "tool output"},
             {"type": "PLANNER_RESPONSE", "content": "all done"},
         ]
-        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
-            for entry in entries:
-                handle.write(json.dumps(entry) + "\n")
-            transcript_path = handle.name
-        try:
-            replied_to, request, actions, final = checks_agy.read_turn(transcript_path, checks_agy.load_checks_module())
-        finally:
-            os.unlink(transcript_path)
+        (replied_to, request, actions, final), _, _ = self.read_entries(entries)
 
         self.assertEqual(replied_to, "first reply")
         self.assertEqual(request, "second request")
@@ -134,19 +135,24 @@ class ChecksAgyTest(unittest.TestCase):
             ]},
             {"type": "PLANNER_RESPONSE", "content": "done"},
         ]
-        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
-            handle.write("\n".join(json.dumps(e) for e in entries) + "\n")
-            transcript_path = handle.name
-        try:
-            checks = checks_agy.load_checks_module()
-            turn = checks_agy.read_turn(transcript_path, checks)
-        finally:
-            os.unlink(transcript_path)
+        turn, checks, _ = self.read_entries(entries)
         self.assertEqual(turn.actions[0], "edit_file: /repo/app.py")
         self.assertEqual(turn.actions[3], 'run_command: echo "hi"')
         self.assertEqual(turn.actions[4], 'run_command: "echo hi\n<truncated 10 bytes>')
         self.assertTrue(checks.is_edit(turn.actions[0]))
         self.assertTrue(checks.missing_review(turn, checks.MIN_REVIEWED_LINES))
+
+    def test_malformed_quoted_arg_raises_with_context(self):
+        entries = [
+            {"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "run"},
+            {"type": "PLANNER_RESPONSE", "tool_calls": [
+                {"name": "run_command", "args": {"CommandLine": '"a" "b"'}},
+            ]},
+        ]
+        with self.assertRaises(ValueError) as raised:
+            self.read_entries(entries)
+        self.assertIn("run_command", str(raised.exception))
+        self.assertIn(".jsonl", str(raised.exception))
 
     def test_run_stop_runs_completion_review_when_repo_checks_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
