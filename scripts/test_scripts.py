@@ -111,6 +111,12 @@ class ReviewScopeTest(unittest.TestCase):
         self.assertEqual(self.scope("nope").returncode, 1)
         self.assertEqual(self.scope().returncode, 1)
 
+    def test_standards_includes_glossary_when_present(self):
+        self.commit({"app.py": "x = 2\n"})
+        self.assertNotIn("GLOSSARY.md", self.scope().stdout.partition("## Standards")[2].partition("## Mechanical")[0])
+        self.commit({"GLOSSARY.md": "# Glossary\n"})
+        self.assertIn("GLOSSARY.md", self.scope().stdout.partition("## Standards")[2].partition("## Mechanical")[0])
+
 
 class TrackerTest(unittest.TestCase):
     def test_detects_the_host(self):

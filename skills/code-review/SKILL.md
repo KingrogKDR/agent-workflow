@@ -29,7 +29,7 @@ Issue both calls together, in the foreground, each on `model: "sonnet"`. Give ea
 
 ## 5. Aggregate
 
-Present the reports under `## Standards` and `## Spec`, verbatim or lightly cleaned. Keep the axes separate, so neither masks the other: never merge or rerank findings across them. End with one line: the findings count per axis and the worst issue within each axis, naming no single winner across axes.
+Present the reports under `## Standards` and `## Spec`, verbatim or lightly cleaned. Keep state labels (**Fix at boundary**, **Tighten type**, **Verify boundary**) and any **Unreachable (skip)** list intact, separate from defects. Keep the axes separate, so neither masks the other: never merge or rerank findings across them. End with one line: the defect count per axis (excluding **Unreachable (skip)**) and the worst issue within each axis, naming no single winner across axes.
 
 ## Optional: comment and suppression pass
 

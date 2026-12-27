@@ -16,7 +16,7 @@ from checks import off_style_commits  # noqa: E402  (needs the path above)
 from guard import SHORTCUT_MARKERS, UNLINKED_TODO  # noqa: E402  (needs the path above)
 
 FEATURES = Path.home() / "Documents/Obsidian/features"
-STANDARDS = ("CODING_STANDARDS.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "docs/CODING_STANDARDS.md")
+STANDARDS = ("CODING_STANDARDS.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "docs/CODING_STANDARDS.md")
 UNREVIEWED = re.compile(r"(^|/)(vendor|node_modules|__snapshots__)/|\.snap$|\.min\.\w+$|(^|/)(package-lock\.json|npm-shrinkwrap\.json|go\.sum"
                         r"|[\w.-]*[.-]lock(\.\w+)?)$")
 GENERATED = re.compile(r"Code generated .* DO NOT EDIT|@generated")
