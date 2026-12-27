@@ -166,5 +166,93 @@ class CommitStyleTest(unittest.TestCase):
                                        lambda: self.git("update-ref", "refs/remotes/origin/main", "HEAD")), [])
 
 
+class ProseCheckTest(unittest.TestCase):
+    BAD_REPLY = (
+        "First point — with an aside (extra detail here). "
+        "Second point — another aside (more detail here). "
+        "Third point (still more detail) keeps going with plain words today. "
+        "Fourth point (even more detail) adds simple words to pass the length limit. "
+        "Fifth point keeps every line short and clear for the reader right now."
+    )
+
+    def test_prose_issues_and_nudge(self):
+        clean_plain = (
+            "The build passed on the first run. Two tests failed earlier because the path was wrong. "
+            "I fixed the path in the config file. Then I ran the suite again and every test passed. "
+            "Nothing else needed a change. You can push the branch when you are ready."
+        )
+        with_code_and_links = (
+            "I updated [checks (v2 — beta)](file:///tmp/a—b/(c).py) to handle this case. "
+            "Inline `foo — bar (one) (two) (three) (four)` is ignored in the count. "
+            "The fix keeps each step small and easy to read. All checks pass now. "
+            "Nothing else changed in the repo. Say if you want to commit.\n\n"
+            "```python\n# long line — with (parens) (again) (and) (more) inside code block\nx = 1\n```"
+        )
+        long_mean = (
+            "The service sends every queued message to the broker before it marks the row as sent in the database. "
+            "When the process crashes between those two steps, the next restart reads the same row and sends it again. "
+            "Adding a unique message identifier lets every consumer skip duplicates that already arrived from an earlier run. "
+            "You should also update the retry metric so operators can spot repeated sends during deploys and network blips."
+        )
+        high_long_share = (
+            "Step one ran. Step two ran. Step three ran. Step four ran. "
+            "Step five ran. Step six ran. "
+            "This much longer sentence explains in great detail how the worker picks up a pending row from the queue and forwards it along with extra context for downstream consumers. "
+            "Another rather long sentence describes what happens when the network drops right after publish before the database transaction commits the status update cleanly for the next retry loop."
+        )
+        em_dashes = (
+            "The hook ran on stop — it saw the reply clearly. "
+            "Then it saved a note — for the next user turn. "
+            "Nothing blocked the user right away in the chat view. "
+            "Every check stays fast and quiet on each run. "
+            "The next message sees one short reminder before the model answers. "
+            "That keeps the reply clean without paying for another turn."
+        )
+        parens = (
+            "The script checks the reply (after stripping code). "
+            "It counts sentences (skipping tables and headings). "
+            "It skips short replies (under fifty words). "
+            "It saves a note (using atomic replace). "
+            "Then the next turn reads it (and deletes it right away). "
+            "Nothing runs again during the same turn at all. "
+            "Clean replies remove any old reminder right away."
+        )
+        cases = [
+            ("clean plain", clean_plain, None),
+            ("short reply", "Done — one very long line that stays well under fifty words total.", None),
+            ("code and links ignored", with_code_and_links, None),
+            ("long mean", long_mean, "average sentence length"),
+            ("high long share", high_long_share, "ran over 25 words"),
+            ("em dashes", em_dashes, "em dashes"),
+            ("parenthetical clutter", parens, "parenthetical asides"),
+            ("leaked thinking short", "Wait — should I also update the notes?", "leaked internal thinking"),
+            ("leaked tool call", "Done. Let me call update_steps now.", "leaked internal thinking"),
+            ("leaked forgot call", "I forgot to call `update_steps` in this turn.", "leaked internal thinking"),
+        ]
+        for name, reply, expected in cases:
+            with self.subTest(name):
+                nudge = checks.prose_nudge(reply)
+                if expected is None:
+                    self.assertEqual(checks.prose_issues(reply), [])
+                    self.assertIsNone(nudge)
+                else:
+                    self.assertIn(expected, "; ".join(checks.prose_issues(reply)))
+                    self.assertIsNotNone(nudge)
+                    self.assertIn(expected, nudge)
+
+    def test_record_and_consume_prose_note(self):
+        with tempfile.TemporaryDirectory() as state_dir, mock.patch.object(checks, "STATE_DIR", state_dir):
+            session = "prose-session"
+            checks.record_prose_note(session, self.BAD_REPLY)
+            first = checks.consume_prose_note(session)
+            self.assertIsNotNone(first)
+            self.assertIn("em dashes", first)
+            self.assertIsNone(checks.consume_prose_note(session))
+
+            checks.record_prose_note(session, self.BAD_REPLY)
+            checks.record_prose_note(session, "Short clean reply.")
+            self.assertIsNone(checks.consume_prose_note(session))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@
 My agent skills, coding standard and global agent instructions for Claude Code and Antigravity.
 
 ```text
-AGENTS.md              # global instructions, at most 40 words: the rest lives in skills
+AGENTS.md              # global instructions, at most 55 words: the rest lives in skills
 hooks/                 # shared hook logic: guard.py (the safety net, see Guard), checks.py (format, lint, test)
 adapters/
 ├── claude/
@@ -118,7 +118,7 @@ Everything else passes, including pushes, `gh`/`glab` writes, `ssh`, installs an
 
 `hooks/checks.py` formats and lints each edited file, and at the end of a turn that changed the repo it typechecks, lints and tests each project it touched (Go, Rust, Python, Node). Once those pass, it checks that a change of 30 or more code lines went through `code-review`, and Haiku compares the request with what the agent did and sends it back on any gap. A turn is blocked at most once, then ends with the problems shown to you. A repo overrides the detected commands with an executable `.claude/checks.sh`, called as `checks.sh file <path>` or `checks.sh stop`; a non-zero exit fails the check.
 
-The OpenCode plugin (`adapters/opencode/`) runs the same guard and checks: deny throws before the tool runs, ask goes through the `agent-workflow.guard` permission, guard notes are delivered before the next model step, per-file failures are appended to the edit result, and stop problems are sent back as a synthetic message. Tools the guard has no rules for (code mode, fetches, spawned agents) pass unchecked. `.claude/checks.sh stop` runs every test in this repo, the prose lint and the plugin typecheck.
+The OpenCode plugin (`adapters/opencode/`) runs the same guard and checks: deny throws before the tool runs, ask goes through the `agent-workflow.guard` permission, guard notes are delivered before the next model step, per-file failures are appended to the edit result, and stop problems are sent back as a synthetic message. The Antigravity and OpenCode stop adapters also run a silent plain-language check that queues a one-line next-turn reminder on slips without forcing a retry. Tools the guard has no rules for (code mode, fetches, spawned agents) pass unchecked. `.claude/checks.sh stop` runs every test in this repo, the prose lint and the plugin typecheck.
 
 ## Install
 

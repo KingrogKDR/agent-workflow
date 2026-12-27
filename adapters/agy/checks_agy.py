@@ -59,16 +59,13 @@ def run_snapshot(payload):
     if payload.get("invocationNum", 0) != 0:
         print("{}")
         return
-    claude_payload = {
-        "session_id": payload.get("conversationId", "default"),
-        "cwd": payload.get("cwd", os.getcwd()),
-    }
-    subprocess.run(
-        [sys.executable, CHECKS_PATH, "snapshot"],
-        input=json.dumps(claude_payload),
-        capture_output=True,
-        text=True,
-    )
+    session_id = payload.get("conversationId", "default")
+    checks = load_checks_module()
+    checks.snapshot({"session_id": session_id, "cwd": payload.get("cwd", os.getcwd())})
+    note = checks.consume_prose_note(session_id)
+    if note:
+        print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": note}}]}))
+        return
     print("{}")
 
 
@@ -94,14 +91,28 @@ def run_file(payload):
 
 
 def run_stop(payload):
-    if payload.get("continuationActive") or payload.get("terminationReason") in ("USER_CANCELED", "ERROR"):
+    if payload.get("terminationReason") in ("USER_CANCELED", "ERROR"):
         print("{}")
         return
+    session_id = payload.get("conversationId", "default")
+    waiting = payload.get("fullyIdle") is False
     checks = load_checks_module()
-    verdict = checks.evaluate_stop(payload.get("conversationId", "default"),
-                                   lambda: read_turn(payload["transcriptPath"], checks),
-                                   waiting=payload.get("fullyIdle") is False)
-    retry = verdict and verdict.decision == "retry"
+    cached_turn = []
+
+    def get_turn():
+        if not cached_turn:
+            path = payload.get("transcriptPath")
+            cached_turn.append(read_turn(path, checks) if path else None)
+        return cached_turn[0]
+
+    verdict = None
+    if not payload.get("continuationActive"):
+        verdict = checks.evaluate_stop(session_id, get_turn, waiting=waiting)
+    retry = bool(verdict and verdict.decision == "retry")
+    if not retry and not waiting:
+        turn = get_turn()
+        if turn and turn.final:
+            checks.record_prose_note(session_id, turn.final)
     print(json.dumps({"decision": "continue", "reason": verdict.reason} if retry else {}))
 
 

@@ -5,24 +5,24 @@ description: "Antigravity model, subagent, and tool overrides for shared AGENTS.
 
 # Antigravity Overrides
 
-## Model Mapping
+## Models
 
-When the user explicitly asks for Claude Sonnet or Opus and the active harness/selector exposes them (e.g. main model selector, `/swarm`, or `agy -p`), use the requested Claude model directly.
+Use Claude Sonnet or Opus directly when asked and exposed (main selector, `/swarm`, `agy -p`).
 
-When a skill or rule names a Claude model (e.g. `model: "sonnet"` in `code-review`) and `invoke_subagent` only exposes Gemini models, map it to:
+When a skill names a Claude model (e.g. `model: "sonnet"` in `code-review`) and `invoke_subagent` only offers Gemini:
 
-- `haiku` → `Gemini Hydrogen (Medium)` (or `flash_lite` for purely mechanical lookups)
+- `haiku` → `Gemini Hydrogen (Medium)` (`flash_lite` for mechanical lookups)
 - `sonnet` → `Gemini Helium (Medium)`
-- `opus` → `Gemini Neon (Medium)` (or `Gemini Neon (High)` for the hardest debugging/design calls)
+- `opus` → `Gemini Neon (Medium)` (`Gemini Neon (High)` for hard debugging/design)
 
-Do not use `Gemini Carbon`.
+Never use `Gemini Carbon`.
 
-## Subagent & Tool Mapping
+## Subagents & Tools
 
-- **Briefs**: every subagent brief follows `/home/kingrog/.claude/skills/SUBAGENT-BRIEF.md`.
-- **Read-only subagents**: use `TypeName: "research"` (no network/MCP). If read-only work needs network or MCP, use `TypeName: "self"` with "do not edit files" in the brief and verify `git status` afterward.
-- **Parallel editing**: pass `Workspace: "share"` (isolated working copy sharing repo storage) or `Workspace: "branch"` (isolated clone) when sibling subagents edit or build concurrently.
-- **Parallel "foreground" calls**: launch sibling subagents together via `invoke_subagent` in one turn and wait for their replies before aggregating (no polling); resume an idle subagent with `send_message` using its `conversationId`.
-- **Skill tool**: when a skill says to call the `Skill` tool with a name (e.g. `"codebase-design"`), read that skill's `SKILL.md` directly.
-- **Tool equivalents**: `AskUserQuestion` → `ask_question`, `TodoWrite` → `update_steps`, `/loop` → `schedule`, web UI verification → built-in `browser` subagent.
-- **Transcripts** (for `retro`): `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (compact) and `transcript_full.jsonl`.
+- **Briefs:** follow `/home/kingrog/.claude/skills/SUBAGENT-BRIEF.md`.
+- **Read-only:** use `TypeName: "research"` (no network/MCP). With network/MCP, use `TypeName: "self"`, say "do not edit files", and check `git status` after.
+- **Parallel edits:** pass `Workspace: "share"` (shared repo storage) or `"branch"` (isolated clone) for concurrent editing/building.
+- **Parallel calls:** launch siblings via `invoke_subagent` in one turn and wait without polling; resume idle ones with `send_message` and `conversationId`.
+- **`Skill` tool:** read the named skill's `SKILL.md` directly (e.g. `"codebase-design"`).
+- **Tools:** `AskUserQuestion` → `ask_question`, `TodoWrite` → `update_steps`, `/loop` → `schedule`, web UI check → `browser` subagent.
+- **Transcripts (`retro`):** `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (compact) and `transcript_full.jsonl`.

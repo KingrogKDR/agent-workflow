@@ -194,6 +194,74 @@ class ChecksAgyTest(unittest.TestCase):
                 )
             self.assertEqual(json.loads(buf.getvalue()), {})
 
+    def test_prose_note_flows_from_stop_to_next_snapshot(self):
+        bad_reply = (
+            "First note — with an aside (extra detail here). "
+            "Second note — with another aside (more detail here). "
+            "Third note (still more detail) continues with simple words today. "
+            "Fourth note (even more detail) brings the text well past fifty words total. "
+            "Fifth note keeps every line short and clear for the reader right now."
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = os.path.join(tmp, "state")
+            work_dir = os.path.join(tmp, "plain-dir")
+            os.makedirs(work_dir)
+            checks = checks_agy.load_checks_module()
+            session_id = f"test-agy-prose-{os.getpid()}"
+            transcript_path = os.path.join(tmp, "transcript.jsonl")
+
+            def write_transcript(reply):
+                with open(transcript_path, "w") as handle:
+                    handle.write(json.dumps({"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "explain"}) + "\n")
+                    handle.write(json.dumps({"type": "PLANNER_RESPONSE", "content": reply}) + "\n")
+
+            def call(fn, payload):
+                buf = io.StringIO()
+                with mock.patch.object(checks_agy, "load_checks_module", return_value=checks), \
+                        mock.patch.object(checks, "STATE_DIR", state_dir), \
+                        contextlib.redirect_stdout(buf):
+                    fn(payload)
+                return json.loads(buf.getvalue())
+
+            write_transcript(bad_reply)
+            # Waiting stop must not queue a prose note.
+            self.assertEqual(
+                call(checks_agy.run_stop, {"conversationId": session_id, "transcriptPath": transcript_path, "fullyIdle": False}),
+                {},
+            )
+            self.assertEqual(
+                call(checks_agy.run_snapshot, {"conversationId": session_id, "cwd": work_dir, "invocationNum": 0}),
+                {},
+            )
+
+            # Finished bad reply lets Stop end quietly and queues one note.
+            self.assertEqual(
+                call(checks_agy.run_stop, {"conversationId": session_id, "transcriptPath": transcript_path, "fullyIdle": True}),
+                {},
+            )
+            self.assertEqual(
+                call(checks_agy.run_snapshot, {"conversationId": session_id, "cwd": work_dir, "invocationNum": 1}),
+                {},
+            )
+            injected = call(checks_agy.run_snapshot, {"conversationId": session_id, "cwd": work_dir, "invocationNum": 0})
+            self.assertIn("injectSteps", injected)
+            self.assertIn("em dashes", injected["injectSteps"][0]["systemMessage"]["systemMessage"])
+            self.assertEqual(
+                call(checks_agy.run_snapshot, {"conversationId": session_id, "cwd": work_dir, "invocationNum": 0}),
+                {},
+            )
+
+            # Clean reply clears any stale queued note; continuationActive still records the final reply.
+            call(checks_agy.run_stop, {
+                "conversationId": session_id, "transcriptPath": transcript_path, "continuationActive": True, "fullyIdle": True,
+            })
+            write_transcript("Short clean reply.")
+            call(checks_agy.run_stop, {"conversationId": session_id, "transcriptPath": transcript_path, "fullyIdle": True})
+            self.assertEqual(
+                call(checks_agy.run_snapshot, {"conversationId": session_id, "cwd": work_dir, "invocationNum": 0}),
+                {},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

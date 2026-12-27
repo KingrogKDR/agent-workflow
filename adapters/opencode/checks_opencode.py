@@ -23,15 +23,26 @@ def load_checks_module():
 
 
 def evaluate(payload, checks):
+    turn_data = payload["turn"]
+
     def read_turn():
-        turn = payload["turn"]
-        if not turn:
+        if not turn_data:
             return None
-        actions = [checks.describe_action(action["tool"], action["target"]) for action in turn["actions"]]
-        return checks.Turn(turn["repliedTo"], turn["request"], actions, turn["final"])
+        actions = [checks.describe_action(action["tool"], action["target"]) for action in turn_data["actions"]]
+        return checks.Turn(turn_data["repliedTo"], turn_data["request"], actions, turn_data["final"])
 
     verdict = checks.evaluate_stop(payload["session_id"], read_turn, waiting=False)
-    return verdict and {"decision": verdict.decision, "reason": verdict.reason}
+    prose_note = None
+    if (not verdict or verdict.decision != "retry") and turn_data and turn_data["final"]:
+        prose_note = checks.prose_nudge(turn_data["final"])
+    if verdict:
+        result = {"decision": verdict.decision, "reason": verdict.reason}
+        if prose_note:
+            result["prose_note"] = prose_note
+        return result
+    if prose_note:
+        return {"prose_note": prose_note}
+    return None
 
 
 def main():

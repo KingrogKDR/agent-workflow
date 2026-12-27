@@ -154,6 +154,7 @@ export default Plugin.define({
   async setup(ctx) {
     const directory = ctx.location.directory
     const notes = new Map<string, string[]>()
+    const proseNotes = new Map<string, string>()
     const finalSent = new Set<string>()
 
     await ctx.permission.hook("evaluate", (event) => {
@@ -251,9 +252,15 @@ export default Plugin.define({
 
     await ctx.session.hook("experimental.step", (event) => {
       const pending = notes.get(event.sessionID)
-      if (!pending || pending.length === 0) return
-      notes.delete(event.sessionID)
-      event.messages.push({ text: pending.join("\n\n"), description: "agent-workflow guard note" })
+      if (pending && pending.length > 0) {
+        notes.delete(event.sessionID)
+        event.messages.push({ text: pending.join("\n\n"), description: "agent-workflow guard note" })
+      }
+      const proseNote = proseNotes.get(event.sessionID)
+      if (proseNote) {
+        proseNotes.delete(event.sessionID)
+        event.messages.push({ text: proseNote, description: "agent-workflow plain language note" })
+      }
     })
 
     await ctx.session.hook("experimental.idle", async (event) => {
@@ -274,7 +281,10 @@ export default Plugin.define({
         return
       }
       const stdout = result.stdout.trim()
-      if (!stdout) return
+      if (!stdout) {
+        proseNotes.delete(event.sessionID)
+        return
+      }
       let parsed: unknown
       try {
         parsed = JSON.parse(stdout)
@@ -282,7 +292,15 @@ export default Plugin.define({
         console.error("agent-workflow stop checks: unreadable output")
         return
       }
-      if (!isRecord(parsed)) return
+      if (!isRecord(parsed)) {
+        proseNotes.delete(event.sessionID)
+        return
+      }
+      if (typeof parsed.prose_note === "string" && parsed.prose_note) {
+        proseNotes.set(event.sessionID, parsed.prose_note)
+      } else if (parsed.decision !== "retry") {
+        proseNotes.delete(event.sessionID)
+      }
       const reason = typeof parsed.reason === "string" ? parsed.reason : ""
       if (parsed.decision === "retry" && reason) {
         await ctx.session.synthetic({ sessionID: event.sessionID, text: reason })

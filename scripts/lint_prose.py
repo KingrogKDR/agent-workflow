@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_AGENTS_WORDS = 40
+MAX_AGENTS_WORDS = 55
 MAX_ALWAYS_LOADED_WORDS = 350  # AGENTS.md plus the descriptions of model-invoked skills: paid on every session
 MAX_DESCRIPTION_WORDS = 25
 MAX_BODY_WORDS = 400

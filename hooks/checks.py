@@ -38,6 +38,25 @@ MIN_REVIEWED_LINES = 30  # changed code lines below which a change is trivial an
 MAX_REVIEWS = 2  # one review, and one of the fixes it led to
 CONVENTIONAL_COMMIT = re.compile(r"^(feat|fix|docs|chore|refactor|test|ci|build|perf|style|revert)(\([^)]*\))?!?: \S|^Revert \"")
 STYLE_SAMPLE = 100  # earlier commits read to learn the repo's message style
+MIN_PROSE_WORDS = 50
+MIN_SENTENCE_WORDS = 2
+MIN_SENTENCES_FOR_MEAN = 4
+MAX_MEAN_SENTENCE_WORDS = 16
+MAX_LONG_SENTENCE_WORDS = 25
+MAX_LONG_SENTENCE_SHARE = 0.20
+MIN_LONG_SENTENCES = 2
+MAX_EM_DASHES = 1
+MAX_PARENS_PER_100_WORDS = 3.5
+MIN_PARENS_FOR_CLUTTER = 4
+MIN_PAREN_CHARS = 3
+PAREN_ASIDE = re.compile(rf"\([^()]{{{MIN_PAREN_CHARS},}}\)")
+PERCENT_SCALE = 100
+LEAKED_THINKING = re.compile(
+    r"(?:^|\n)\s*Wait\s*[—–-]\s*should I\b"
+    r"|\bLet me call (?:update_steps|run_command|read_file|edit_file)\b"
+    r"|\bI forgot to call `?\w+`? in this turn\b",
+    re.I,
+)
 SUBAGENT_BRIEF = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "skills", "SUBAGENT-BRIEF.md")
 REVIEW_PROMPT = """You check whether an AI coding agent finished what the user asked in this turn.
 
@@ -391,6 +410,105 @@ def check_stop(payload):
         print(json.dumps({"decision": "block", "reason": verdict.reason}))
     elif verdict:
         print(json.dumps({"systemMessage": verdict.reason}))
+
+
+def strip_non_prose(reply):
+    """Removes fenced code, images, link targets, tables, headings, rules, quote prefixes and list markers."""
+    text = re.sub(r"```.*?```", "", reply, flags=re.S)
+    text = re.sub(r"!\[[^\]]*\]\([^)]+\)", "", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    lines = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("|") or re.match(r"^#{1,6}\s", stripped) or re.match(r"^[-*_]{3,}\s*$", stripped):
+            continue
+        stripped = re.sub(r"^>\s?", "", stripped)
+        stripped = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", stripped)
+        lines.append(stripped)
+    return "\n".join(lines)
+
+
+def prose_issues(reply):
+    """Plain-language slips found in a final reply; empty list when the reply passes."""
+    prose = strip_non_prose(reply)
+    no_code = re.sub(r"`[^`]+`", "code", prose)
+    issues = []
+    if LEAKED_THINKING.search(no_code):
+        issues.append("leaked internal thinking")
+    words_total = len(re.findall(r"\b\w+\b", no_code))
+    if words_total < MIN_PROSE_WORDS:
+        return issues
+    parts = [p for line in no_code.splitlines() for p in re.split(r"(?<=[.!?])\s+", line) if p.strip()]
+    sents = [w for p in parts if len(w := re.findall(r"[\w'`-]*\w[\w'`-]*", p)) > MIN_SENTENCE_WORDS]
+    if sents:
+        lens = [len(s) for s in sents]
+        mean = sum(lens) / len(lens)
+        long_n = sum(n > MAX_LONG_SENTENCE_WORDS for n in lens)
+        if len(sents) >= MIN_SENTENCES_FOR_MEAN and mean > MAX_MEAN_SENTENCE_WORDS:
+            issues.append(f"average sentence length was {mean:.0f} words (aim under {MAX_MEAN_SENTENCE_WORDS})")
+        if long_n >= MIN_LONG_SENTENCES and long_n / len(sents) > MAX_LONG_SENTENCE_SHARE:
+            issues.append(f"{long_n} of {len(sents)} sentences ran over {MAX_LONG_SENTENCE_WORDS} words")
+    em_dashes = no_code.count("\u2014")
+    if em_dashes > MAX_EM_DASHES:
+        issues.append(f"used {em_dashes} em dashes")
+    parens = len(PAREN_ASIDE.findall(no_code))
+    if parens >= MIN_PARENS_FOR_CLUTTER and (parens * PERCENT_SCALE / words_total) > MAX_PARENS_PER_100_WORDS:
+        issues.append(f"used {parens} parenthetical asides")
+    return issues
+
+
+def prose_nudge(reply):
+    """One-line next-turn reminder when a reply slips on plain language, or None."""
+    issues = prose_issues(reply)
+    if not issues:
+        return None
+    return (
+        "Your previous reply broke plain language (" + "; ".join(issues) + "). "
+        "Keep this reply in plain language: answer first, short sentences under 20 words, "
+        "one idea each, no em dashes or stacked parentheses."
+    )
+
+
+def prose_note_path(session_id):
+    os.makedirs(STATE_DIR, exist_ok=True)
+    return os.path.join(STATE_DIR, f"{session_id}.prose.txt")
+
+
+def record_prose_note(session_id, reply):
+    """Atomically stores a next-turn prose reminder for the session, or clears any stale one."""
+    path = prose_note_path(session_id)
+    note = prose_nudge(reply)
+    if not note:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        return
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile("w", dir=STATE_DIR, delete=False, encoding="utf-8") as handle:
+            tmp_path = handle.name
+            handle.write(note)
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except FileNotFoundError:
+                pass
+        raise
+
+
+def consume_prose_note(session_id):
+    """Reads and deletes the queued prose reminder for the session, or returns None."""
+    path = prose_note_path(session_id)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            note = handle.read().strip()
+        os.unlink(path)
+    except FileNotFoundError:
+        return None
+    return note or None
 
 
 def brief_subagent(payload):
