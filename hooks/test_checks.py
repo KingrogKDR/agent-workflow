@@ -254,7 +254,8 @@ class ProseCheckTest(unittest.TestCase):
             "Inline `foo — bar (one) (two) (three) (four)` is ignored in the count. "
             "The fix keeps each step small and easy to read. All checks pass now. "
             "Nothing else changed in the repo. Say if you want to commit.\n\n"
-            "```python\n# long line — with (parens) (again) (and) (more) inside code block\nx = 1\n```"
+            "```markdown\n**a** **b** **c** **d** — (parens) (again) (and) (more)\n"
+            "- one\n- two\n- three\n- four\n- five\n- six\n```"
         )
         long_mean = (
             "The service sends every queued message to the broker before it marks the row as sent in the database. "
@@ -285,14 +286,42 @@ class ProseCheckTest(unittest.TestCase):
             "Nothing runs again during the same turn at all. "
             "Clean replies remove any old reminder right away."
         )
+        heavy_bold = (
+            "The **first** change fixed the **parser** bug in the **config** loader. "
+            "The **second** change removed an unused **flag** from the runner. "
+            "Every test in the suite passed after both edits landed. "
+            "Nothing else in the repository needed any work at all. "
+            "You can review the diff and push the branch when ready."
+        )
+        bullet_wall = (
+            "Done.\n"
+            "- Updated the first config file with the new default value.\n"
+            "- Updated the second config file to match the same key.\n"
+            "- Removed the stale helper function from the old module.\n"
+            "- Rewrote two unit tests so they cover the new path.\n"
+            "- Checked the linter output and confirmed zero warnings remained.\n"
+            "- Ran the full test suite and confirmed every check passed."
+        )
+        short_list = (
+            "The build is green again after fixing the parser and updating the config.\n\n"
+            "- Fixed the empty key check.\n"
+            "- Updated the default timeout.\n"
+            "- Added one regression test.\n\n"
+            "All existing tests pass without any other changes. "
+            "Nothing else in the repo was touched. "
+            "Let me know if you want to commit."
+        )
         cases = [
             ("clean plain", clean_plain, None),
             ("short reply", "Done — one very long line that stays well under fifty words total.", None),
             ("code and links ignored", with_code_and_links, None),
+            ("short list in prose", short_list, None),
             ("long mean", long_mean, "average sentence length"),
             ("high long share", high_long_share, "ran over 25 words"),
             ("em dashes", em_dashes, "em dashes"),
             ("parenthetical clutter", parens, "parenthetical asides"),
+            ("heavy bolding", heavy_bold, "bold spans"),
+            ("bullet wall", bullet_wall, "bullet lines"),
             ("leaked thinking short", "Wait — should I also update the notes?", "leaked internal thinking"),
             ("leaked tool call", "Done. Let me call update_steps now.", "leaked internal thinking"),
             ("leaked forgot call", "I forgot to call `update_steps` in this turn.", "leaked internal thinking"),

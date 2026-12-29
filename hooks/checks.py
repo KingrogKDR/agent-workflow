@@ -53,6 +53,11 @@ MAX_PARENS_PER_100_WORDS = 3.5
 MIN_PARENS_FOR_CLUTTER = 4
 MIN_PAREN_CHARS = 3
 PAREN_ASIDE = re.compile(rf"\([^()]{{{MIN_PAREN_CHARS},}}\)")
+BOLD_SPAN = re.compile(r"\*\*[^*\n]+\*\*")
+MAX_BOLD_SPANS = 3
+LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+MIN_LIST_LINES = 5
+MAX_LIST_LINE_SHARE = 0.60
 PERCENT_SCALE = 100
 LEAKED_THINKING = re.compile(
     r"(?:^|\n)\s*Wait\s*[—–-]\s*should I\b"
@@ -441,24 +446,27 @@ def check_stop(payload):
 
 
 def strip_non_prose(reply):
-    """Removes fenced code, images, link targets, tables, headings, rules, quote prefixes and list markers."""
+    """Returns (prose, list_lines, content_lines), stripping code, images, link targets, tables, headings, rules, quote prefixes and list markers."""
     text = re.sub(r"```.*?```", "", reply, flags=re.S)
     text = re.sub(r"!\[[^\]]*\]\([^)]+\)", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    lines = []
+    lines, list_n, content_n = [], 0, 0
     for line in text.splitlines():
         stripped = line.lstrip()
-        if stripped.startswith("|") or re.match(r"^#{1,6}\s", stripped) or re.match(r"^[-*_]{3,}\s*$", stripped):
+        if not stripped or stripped.startswith("|") or re.match(r"^#{1,6}\s", stripped) or re.match(r"^[-*_]{3,}\s*$", stripped):
             continue
         stripped = re.sub(r"^>\s?", "", stripped)
-        stripped = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", stripped)
+        content_n += 1
+        if LIST_LINE.match(stripped):
+            list_n += 1
+            stripped = LIST_LINE.sub("", stripped, count=1)
         lines.append(stripped)
-    return "\n".join(lines)
+    return "\n".join(lines), list_n, content_n
 
 
 def prose_issues(reply):
     """Plain-language slips found in a final reply; empty list when the reply passes."""
-    prose = strip_non_prose(reply)
+    prose, list_n, content_n = strip_non_prose(reply)
     no_code = re.sub(r"`[^`]+`", "code", prose)
     issues = []
     if LEAKED_THINKING.search(no_code):
@@ -482,6 +490,11 @@ def prose_issues(reply):
     parens = len(PAREN_ASIDE.findall(no_code))
     if parens >= MIN_PARENS_FOR_CLUTTER and (parens * PERCENT_SCALE / words_total) > MAX_PARENS_PER_100_WORDS:
         issues.append(f"used {parens} parenthetical asides")
+    bold_n = len(BOLD_SPAN.findall(no_code))
+    if bold_n > MAX_BOLD_SPANS:
+        issues.append(f"used {bold_n} bold spans")
+    if list_n >= MIN_LIST_LINES and (list_n / content_n) > MAX_LIST_LINE_SHARE:
+        issues.append(f"packed {list_n} bullet lines instead of short paragraphs")
     return issues
 
 
@@ -492,8 +505,8 @@ def prose_nudge(reply):
         return None
     return (
         "Your previous reply broke plain language (" + "; ".join(issues) + "). "
-        "Keep this reply in plain language: answer first, short sentences under 20 words, "
-        "one idea each, no em dashes or stacked parentheses."
+        "Keep this reply in plain language: answer first, short paragraphs, short sentences under 20 words, "
+        "one idea each, no bolded bullet walls, em dashes, or stacked parentheses."
     )
 
 
