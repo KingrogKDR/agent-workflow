@@ -7,7 +7,7 @@ Step 3 of [`SKILL.md`](SKILL.md).
 - One behaviour, statable in one sentence.
 - 3–5 acceptance checks, each verifiable by running something.
 - A diff reviewable in one sitting: about 200 changed lines or fewer, generated code excluded.
-- Completable in one `/drive` session.
+- Completable in one session.
 
 **Spikes**: each spike in the spec's "Spikes and open questions" is a ticket in the earliest round, delivering an answer written into `spec.md`, not code; every ticket needing the answer is blocked by it.
 

@@ -9,7 +9,7 @@ One ticket per file or issue, never a combined one. "What to build" is the end-t
 
 **Round:** <N>
 
-**Spec:** `~/Documents/Obsidian/features/<Feature-Name>/spec.md`, section <n>
+**Spec:** `/home/kingrog/Documents/Obsidian/features/<Feature-Name>/spec.md`, section <n>
 
 **What to build:** <behaviour>
 
@@ -30,7 +30,7 @@ N
 
 ## Spec
 
-`~/Documents/Obsidian/features/<Feature-Name>/spec.md`, section n
+`/home/kingrog/Documents/Obsidian/features/<Feature-Name>/spec.md`, section n
 
 ## Parent
 

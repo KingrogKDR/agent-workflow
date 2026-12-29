@@ -47,7 +47,7 @@ Done when every claim is scored.
 
 ## 5. Resolve
 
-Take each miss up the **ladder**, one rung per "stuck" or "more":
+Take each miss up this **navigation ladder**, one rung per "stuck" or "more":
 
 1. A guiding question.
 2. Narrow it to a repo or directory.

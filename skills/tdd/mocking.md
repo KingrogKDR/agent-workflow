@@ -1,6 +1,6 @@
 # Mocking
 
-Mock only at **system boundaries**: external APIs (payment, email), time and randomness, and sometimes databases (prefer a test database) and the file system. Everything you control, your own modules and internal collaborators included, runs for real.
+Mock only at **system boundaries**: external APIs (payment, email), time and randomness. Everything you control, your own modules and internal collaborators included, runs for real. For databases and the filesystem, follow [`../testing/KINDS.md`](../testing/KINDS.md) (prod DB engine and temp directories, never mocked clients or file wrappers).
 
 Shape each boundary so it mocks easily:
 

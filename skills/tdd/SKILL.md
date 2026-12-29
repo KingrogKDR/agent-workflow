@@ -21,8 +21,7 @@ When the interface's shape is itself in question (module depth, where the seam b
 
 ## Anti-patterns
 
-- **Implementation-coupled**: mocks internal collaborators, tests private methods, asserts on call counts or order, or verifies through a side channel (querying the database instead of the interface). The tell: it breaks on a refactor that keeps behaviour.
-- **Tautological**: the expected value is recomputed the way the code computes it (`expect(add(a, b)).toBe(a + b)`, a snapshot derived the same way, a constant asserted equal to itself), so it passes by construction. Take expected values from an independent source: a known-good literal, a worked example, the spec.
+Avoid every "Never test" category in [`../testing/SKILL.md`](../testing/SKILL.md) (especially implementation mirrors and tautological assertions) and never verify through a side channel like querying the database instead of the public interface.
 
 ## The loop
 

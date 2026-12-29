@@ -25,7 +25,6 @@ Match their request to one row. When two rows fit, ask one short question to cho
 | warm up on past material | `/recall-quiz` |
 | learn a topic over many sessions, from sources | `/teach-topic` |
 | learn a codebase, system or unfamiliar code | `/study-codebase` |
-| implement a real ticket while writing the core themselves | `/drive` |
 | understand a PR before approving it | `/understand-pr` |
 
 Done when they have chosen.

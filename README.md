@@ -49,7 +49,6 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `to-spec` | Synthesize the current conversation into the feature's `spec.md` without interviewing you |
 | `to-tickets` | Split a spec into rolling rounds of tracer-bullet tickets and update its `Order of work` |
 | `implement` | Implement a piece of work from a spec or set of tickets |
-| `drive` | Implement a ticket with you designing the logic and writing core code while the agent navigates |
 | `coding` *auto* | Rules for any code or config change: plan, root cause, proof, commits, review |
 | `features` *auto* | Where a feature's spec, state and tickets live, and their lifecycle |
 | `topics` *auto* | Record the computer science concepts your work raises |

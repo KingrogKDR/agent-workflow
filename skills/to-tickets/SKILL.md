@@ -14,7 +14,7 @@ The spec's **Order of work** holds the round map. Round 1 has no blockers; round
 
 ## 1. Gather context
 
-Read the spec: the user's path, else `~/Documents/Obsidian/features/<Feature-Name>/spec.md` (ask which feature when several match), and the feature's `STATE.md`. Fetch a passed issue with its comments. Pick the round:
+Read the spec: the user's path, else `/home/kingrog/Documents/Obsidian/features/<Feature-Name>/spec.md` (ask which feature when several match), and the feature's `STATE.md`. Fetch a passed issue with its comments. Pick the round:
 
 - No round map: **first run**. Draft the whole map as one-liners; detail round 1 only.
 - Otherwise the first round of one-liners. If a ticket of the previous round is still open (check the tracker or ticket file; checkboxes lag), warn and continue when the user says so.
