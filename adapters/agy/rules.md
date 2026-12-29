@@ -11,11 +11,11 @@ Use Claude Sonnet or Opus directly when asked and exposed (main selector, `/swar
 
 When a skill names a Claude model (e.g. `model: "sonnet"` in `code-review`) and `invoke_subagent` only offers Gemini:
 
-- `haiku` → `Gemini Hydrogen (Medium)` (`flash_lite` for mechanical lookups)
-- `sonnet` → `Gemini Helium (Medium)`
-- `opus` → `Gemini Neon (Medium)` (`Gemini Neon (High)` for hard debugging/design)
+- `haiku` → `Gemini Hydrogen (Medium)` (`flash_lite` for mechanical lookups, summaries, boilerplate)
+- `sonnet` → `Gemini Helium (Medium)` (default for standard coding, tests, reviews, prototypes)
+- `opus` → `Gemini Neon (Medium)` (`Gemini Neon (High)` for architecture, hard debugging, security)
 
-Never use `Gemini Carbon`.
+Skip calling a model when `codebase-memory-mcp`, `checks.py`, `rtk`, or `rg` answers deterministically. Never use `Gemini Carbon`.
 
 ## Subagents & Tools
 

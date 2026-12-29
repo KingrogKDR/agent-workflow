@@ -1,6 +1,6 @@
 # Learning
 
-Shared reference for the learning skills (`hint`, `explain-back`, `debug-tutor`, `bug-autopsy`, `review-tutor`, `design-tutor`, `recall-quiz`). The aim is **independent capability**: afterwards the user can explain the reasoning, predict behaviour, debug similar problems and apply the idea alone. Working code is not the measure. Where a skill's step and this file differ, the step wins.
+Shared reference for the learning skills (`tutor`, `teach-topic`). The aim is **independent capability**: afterwards the user can explain the reasoning, predict behaviour, debug similar problems and apply the idea alone. Working code is not the measure. Where a skill's step and this file differ, the step wins.
 
 The loop a session moves through: attempt, predict, hint, build, test, explain, review, recall.
 

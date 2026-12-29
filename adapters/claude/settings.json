@@ -1,5 +1,8 @@
 {
-  "model": "opus",
+  "model": "sonnet",
+  "env": {
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+  },
   "attribution": {
     "commit": "",
     "pr": ""
@@ -13,6 +16,15 @@
             "type": "command",
             "command": "python3 /home/kingrog/.claude/hooks/guard.py",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude"
           }
         ]
       }

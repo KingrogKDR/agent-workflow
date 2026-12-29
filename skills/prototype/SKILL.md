@@ -1,21 +1,25 @@
 ---
 name: prototype
-description: Build a throwaway prototype to answer a design question about logic or UI.
+description: "Build a fast, throwaway prototype of anything to test feel and taste with minimal tokens."
 disable-model-invocation: true
+argument-hint: "<what you want to try>"
 ---
 
-A prototype is **throwaway code that answers one question**; the question decides its shape. Name the question from the user's prompt or the surrounding code, asking the user if they're around:
+Build the smallest runnable throwaway that lets the user feel the idea fast. Zero ceremony, minimal tokens.
 
-- **"Does this logic / state model feel right?"**: read [LOGIC.md](LOGIC.md).
-- **"What should this look like?"**: read [UI.md](UI.md).
+## Pick the shape
 
-When it stays ambiguous and the user is unreachable, follow the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
+Choose the lightest shape that lets the user try it directly:
 
-## Rules for both
+- **Script, CLI, API, or algorithm**: one runnable file in `/tmp/scratch/<repo-name>/prototype/` using stdlib or already-installed deps.
+- **Logic or state model to click through**: read [LOGIC.md](LOGIC.md) for a single self-contained HTML file.
+- **UI or layout feel**: build one fast variant by default; read [UI.md](UI.md) only when comparing multiple layout variants inside the real app.
 
-1. **Marked throwaway.** A logic prototype is one file in `/tmp/scratch/<repo-name>/prototype/`. A UI prototype runs inside the app, so its variants sit in the working tree next to the page, each in a folder or file whose name has the word `prototype`, which is how the checks hook knows them.
-2. **Trivial to run.** A UI prototype starts with one task-runner command (`pnpm <name>`, `python <path>`, `bun <path>`); a logic prototype is one HTML file the user double-clicks.
-3. **In-memory state.** Persistence is what a prototype checks, never what it relies on. When the question involves a database, use a scratch DB or local file named "PROTOTYPE, wipe me".
-4. **Runnable, nothing more.** Looking at it running is the only check: no code review, no tests, no fixing tests it breaks. The winner's production rewrite gets the normal review and tests. No abstractions, error handling only where running needs it, no generalising for a later case.
-5. **Surface the state.** After every action (logic) or variant switch (UI), print or render the full relevant state.
-6. **Capture it.** Fold the validated decision into the real code and record the verdict, with the question it settled, in the feature's `STATE.md` decisions. Keep the prototype as a **primary source** in `/tmp/scratch/<repo-name>/prototype/`, never committed: copy a UI prototype's variant files there, then remove them from the repo, which keeps only the decision.
+## Rules
+
+1. **Throwaway path.** Put standalone prototypes in `/tmp/scratch/<repo-name>/prototype/`. Put in-repo UI prototypes in a file or folder with `prototype` in the name so `hooks/checks.py` skips lint, test, and review checks.
+2. **Token frugal.** Do not scan the whole repo, write specs, add tests, run code review, or install new packages. Read only the files strictly needed to run.
+3. **One command to run.** End with the exact run command or file path to open.
+4. **Fake everything outside the question.** Use in-memory state, hardcoded fixtures, or stubs. Never wire real persistence, auth, or error handling beyond what running needs.
+5. **Surface state.** Print or render the live state and key outputs clearly so the user can judge feel immediately.
+6. **Iterate fast, rewrite later.** Tweak directly on feedback. Never promote prototype code as-is: when the user likes an idea, rewrite it cleanly under normal `coding` rules and leave the throwaway in `/tmp/scratch/<repo-name>/prototype/`.

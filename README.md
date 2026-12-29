@@ -40,56 +40,38 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 
 | Skill | What it does |
 |---|---|
+| `coding` *auto* | Rules for any code or config change: plan, root cause, proof, commits, review |
+| `ponytail` *auto* | Lazy senior dev mode: solve the full task with the smallest change |
+| `caveman` | Terse caveman voice for chat: answer first, drop filler, keep technical facts exact |
+| `prototype` | Build a fast, throwaway prototype of anything to test feel and taste with minimal tokens |
+| `debug` *auto* | Run a structured diagnosis loop for hard bugs and performance regressions |
+| `testing` *auto* | Decide what to test, pick the right test kind per operation, and skip unnecessary tests |
+| `code-review` *auto* | Run a parallel two-axis (Standards, Spec) fresh-context review of changes since a fixed point |
 | `grilling` *auto* | Stress-test a plan, decision, or idea through a relentless interview |
 | `grill-with-docs` | Stress-test a plan and record settled terms in `GLOSSARY.md` and ADRs |
-| `deepen-prompt` | Sharpen a task before starting by naming raw inputs, methods, proof, and experiments |
-| `reframe-problem` | Map a problem to expert terminology and neighboring fields, verify citations, and rewrite it |
-| `explain-architecture` | Give a read-only architectural walkthrough of a subsystem, runtime flow, or ownership question |
-| `git-why` | Answer design rationale and past decisions from git commits and PR history |
-| `to-spec` | Synthesize the current conversation into the feature's `spec.md` without interviewing you |
-| `to-tickets` | Split a spec into rolling rounds of tracer-bullet tickets and update its `Order of work` |
-| `implement` | Implement a piece of work from a spec or set of tickets |
-| `coding` *auto* | Rules for any code or config change: plan, root cause, proof, commits, review |
-| `features` *auto* | Where a feature's spec, state and tickets live, and their lifecycle |
-| `topics` *auto* | Record the computer science concepts your work raises |
-| `tdd` *auto* | Build features or fix bugs test-first (red → green → refactor) |
-| `testing` *auto* | Decide what to test, pick the right test kind per operation, and skip unnecessary tests |
-| `prototype` | Build a throwaway prototype to answer a design question about logic or UI |
-| `debug` *auto* | Run a structured diagnosis loop for hard bugs and performance regressions |
-| `codebase-design` *auto* | Shape deep-module interfaces, seams, and testable, AI-navigable boundaries |
-| `audit-architecture` | Scan a codebase for deepening opportunities, produce an HTML report, and grill the one you pick |
 | `domain-modeling` *auto* | Challenge terminology and record terms in `GLOSSARY.md` or decisions in ADRs |
 | `research` *auto* | Research a question in primary sources via a background agent and write cited Markdown findings |
-| `blast-radius` | Find what a change breaks beyond grep and prove the safety fact by running real code |
-| `adversarial-review` | Run an adversarial review where only findings proven by a failing run survive |
-| `code-review` *auto* | Run a parallel two-axis (Standards, Spec) fresh-context review of changes since a fixed point |
-| `understand-pr` | Gate a PR or branch on your understanding: reject oversized diffs, then explain each hunk |
-| `pr` *auto* | Write a pull or merge request description using the PR template |
-| `merge-conflicts` | Resolve an in-progress git merge or rebase conflict |
-| `app-verify` | Create or maintain a repo-local `verify-<app>` skill that drives the real app and captures proof |
-| `harden-repo` | Audit repeat agent mistakes in a repo and eliminate each at the highest structural level |
-| `retro` | Conduct a retrospective on a coding session |
-| `catch-up` | Summarize changes since your last message in plain words, visuals first, with decidable action items |
-| `clean-prose` | Scrub AI writing tells and filler from prose while preserving meaning and tone |
-| `ts-style` *auto* | Apply TypeScript type-system, boundary, and runtime best practices on `.ts`/`.tsx` files |
-| `writing-for-agents` *auto* | Write or edit skills, `AGENTS.md`, or `CLAUDE.md` |
+| `topics` *auto* | Record the computer science concepts your work raises |
 
 ### Learning
 
-You do the thinking; the agent asks, hints and checks. Each skill follows [`skills/LEARNING.md`](skills/LEARNING.md), draws on your own code first, and logs what sticks to `~/Documents/Obsidian/work-learnings/` (`mistakes.md`, `questions.md`, `review.md`, and the subject notes). Say "ship this" to leave a learning skill and work normally.
+You do the thinking; the agent asks, hints and checks. Both skills follow [`skills/LEARNING.md`](skills/LEARNING.md), draw on your own code first, and log what sticks to `~/Documents/Obsidian/work-learnings/` (`mistakes.md`, `questions.md`, `review.md`, and the subject notes). Say "ship this" to leave a learning skill and work normally.
 
 | Skill | What it does |
 |---|---|
-| `tutor` | Start a learning session and route you to the right learning skill |
-| `hint` | Solve a problem yourself with hints that climb one rung at a time from question to code |
-| `debug-tutor` | Find a bug yourself by testing your own hypotheses while the agent asks the next question |
-| `bug-autopsy` | Turn a fixed bug into a post-mortem: what you believed, what was true, what would have caught it |
-| `explain-back` | Teach a concept or API back from memory while the agent probes the gaps |
-| `review-tutor` | Get a senior-style review of your code that teaches through questions instead of rewriting it |
-| `design-tutor` | Design a feature or defend an existing solution, challenged one constraint at a time |
-| `recall-quiz` | Run a short spaced-recall quiz from your learning notes (predict, spot the bug, compare, apply) |
+| `tutor` | All-in-one learning tutor: hints, debugging, autopsy, explain-back, review, design, recall, and codebase study |
 | `teach-topic` | Learn a topic across sessions through short lessons in a per-topic workspace |
-| `study-codebase` | Learn a codebase or distributed system by predicting its behaviour and checking against the code |
+
+## Model routing
+
+Pick the lightest tier that solves the task. Escalate only when the lower tier fails or the blast radius is high.
+
+| Tier | Models | Use for |
+|---|---|---|
+| No model | `codebase-memory-mcp`, `checks.py`, `rtk`, `rg` | Symbol/caller search, formatting, linting, type checking, bulk renames, log filtering |
+| Fast | Haiku, Gemini Hydrogen (`flash_lite`) | Mechanical lookups, file summaries, boilerplate edits, simple doc updates, commit messages |
+| Balanced (default) | Sonnet, Gemini Helium | Standard features, refactors, unit tests, code reviews, prototypes, everyday tutoring |
+| Heavy | Opus, Gemini Neon (High) | Architecture, domain modeling, grilling, hard multi-file bugs, concurrency, security |
 
 ## Standards
 

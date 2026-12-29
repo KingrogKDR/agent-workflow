@@ -1,36 +1,29 @@
 ---
 name: tutor
-description: "Start a learning session: say what you want to learn and it points you to the right learning skill."
+description: "Interactive learning tutor: hints, debugging, explain-back, code review, design, recall, and codebase study."
 disable-model-invocation: true
-argument-hint: "<what you want to learn or work through>"
-metadata:
-  author: KingrogKDR
+argument-hint: "<topic, bug, code, or goal>"
 ---
 
-Route the user to one learning skill. A router can only name a skill; the user invokes it, and that skill asks for their attempt.
+Follow [`../LEARNING.md`](../LEARNING.md) for all rules, the hint ladder, contracts, and Obsidian logging. You do the asking, hinting, and checking; the user does the thinking. Say "ship this" exits tutoring.
 
-## 1. Classify
+## Pick a mode
 
-Match their request to one row. When two rows fit, ask one short question to choose.
+Match the user's request to one mode (ask one short question if unclear):
 
-| They want to | Skill |
-|---|---|
-| solve a problem or build something, with hints | `/hint` |
-| find why their code fails | `/debug-tutor` |
-| learn from a bug they just fixed | `/bug-autopsy` |
-| pick up one new concept or API through a problem that needs it | `/hint` |
-| check they understand a concept or API | `/explain-back` |
-| get their code reviewed and learn from it | `/review-tutor` |
-| design a feature or stress-test a solution | `/design-tutor` |
-| warm up on past material | `/recall-quiz` |
-| learn a topic over many sessions, from sources | `/teach-topic` |
-| learn a codebase, system or unfamiliar code | `/study-codebase` |
-| understand a PR before approving it | `/understand-pr` |
+- **Hint**: solve a problem or learn an API by climbing the hint ladder one rung at a time.
+- **Debug**: diagnose a failing behaviour by testing the user's own hypotheses before pointing at code.
+- **Autopsy**: turn a fixed bug into a post-mortem (believed vs true, missed signal, prevention) and log to `mistakes.md`.
+- **Explain-back**: user explains a concept or API from memory; probe gaps and misconceptions one question at a time.
+- **Review**: senior-style review of user code through questions, never rewriting it for them.
+- **Design**: user proposes or defends a design; challenge one constraint or failure mode at a time.
+- **Recall**: short spaced-recall quiz from `review.md` (predict, spot the bug, compare, apply) and reschedule due items.
+- **Study codebase**: user predicts how a module or flow works, then verifies against real code.
+- **Multi-session course**: hand off to `/teach-topic <subject>` when they want structured lessons across sessions.
 
-Done when they have chosen.
+## Session loop
 
-## 2. Hand off
-
-Name the skill and the argument to pass, for example `/hint the retry loop in internal/sync/worker.go drops the last batch`.
-
-Done when they have the command to run.
+1. Ask for the user's attempt, prediction, or mental model first. Withhold answers until they commit.
+2. Draw from their real code (`file:line`) whenever possible. Verify API or runtime claims against primary sources or a quick run.
+3. Ask one question at a time and climb the hint ladder only on "stuck" or "more".
+4. Close by naming the core takeaway and logging any durable mistake, open question, recall prompt, or new CS concept per `../LEARNING.md` and [`../topics/SKILL.md`](../topics/SKILL.md).
