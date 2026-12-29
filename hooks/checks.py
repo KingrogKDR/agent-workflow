@@ -183,28 +183,39 @@ def file_commands(root, path):
     if extension == ".rs":
         return [["cargo", "fmt"]]
     commands = []
+    local_biome = node_bin(root, "biome")
+    local_prettier = node_bin(root, "prettier")
+    local_eslint = node_bin(root, "eslint")
     if extension in PRETTIER_EXTENSIONS:
-        if node_bin(root, "biome"):
-            return [[node_bin(root, "biome"), "check", "--write", path]]
-        if node_bin(root, "prettier"):
-            commands.append([node_bin(root, "prettier"), "--write", path])
-    if extension in JS_EXTENSIONS and node_bin(root, "eslint"):
-        commands.append([node_bin(root, "eslint"), path])
+        if local_biome:
+            return [[local_biome, "check", "--write", path]]
+        if local_prettier:
+            commands.append([local_prettier, "--write", path])
+    if extension in JS_EXTENSIONS and local_eslint:
+        commands.append([local_eslint, path])
+    if commands:
+        return commands
+    if extension in PRETTIER_EXTENSIONS and shutil.which("biome"):
+        commands.append([shutil.which("biome"), "check", "--write", path])
+    if extension in JS_EXTENSIONS and shutil.which("oxlint"):
+        commands.append([shutil.which("oxlint"), path])
     return commands
 
 
 def stop_commands(root):
     if os.path.exists(os.path.join(root, "go.mod")):
         commands = [["go", "build", "./..."], ["go", "vet", "./..."], ["go", "test", "./..."]]
-        if any(os.path.exists(os.path.join(root, c)) for c in (".golangci.yml", ".golangci.yaml")) and shutil.which("golangci-lint"):
+        if shutil.which("golangci-lint"):
             commands.append(["golangci-lint", "run"])
         return commands
     if os.path.exists(os.path.join(root, "Cargo.toml")):
-        return [["cargo", "clippy", "--all-targets"], ["cargo", "test"]]
+        return [["cargo", "clippy", "--all-targets", "--", "-D", "warnings"], ["cargo", "test"]]
     if os.path.exists(os.path.join(root, "pyproject.toml")):
         commands = [[python_bin(root, "ruff"), "check", "."]] if python_bin(root, "ruff") else []
         if python_bin(root, "mypy") and "[tool.mypy]" in open(os.path.join(root, "pyproject.toml")).read():
             commands.append([python_bin(root, "mypy"), "."])
+        elif python_bin(root, "ty"):
+            commands.append([python_bin(root, "ty"), "check"])
         if python_bin(root, "pytest"):
             commands.append([python_bin(root, "pytest"), "-q"])
         return commands
@@ -217,6 +228,8 @@ def stop_commands(root):
         for script in ("lint", "test"):
             if script in scripts and "no test specified" not in scripts[script]:
                 commands.append([runner, "run", script])
+        if "lint" not in scripts and shutil.which("oxlint"):
+            commands.append([shutil.which("oxlint"), "."])
         return commands
     return []
 

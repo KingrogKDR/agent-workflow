@@ -351,5 +351,37 @@ class ProseCheckTest(unittest.TestCase):
             self.assertIsNone(checks.consume_prose_note(session))
 
 
+class DeterministicToolsTest(unittest.TestCase):
+    def test_file_and_stop_commands_cover_languages_and_fallbacks(self):
+        with tempfile.TemporaryDirectory() as root:
+            which = lambda name: f"/bin/{name}" if name in {"ruff", "ty", "biome", "oxlint", "golangci-lint"} else None
+            with mock.patch("checks.shutil.which", side_effect=which):
+                ts_path = os.path.join(root, "app.ts")
+                self.assertEqual(
+                    checks.file_commands(root, ts_path),
+                    [["/bin/biome", "check", "--write", ts_path], ["/bin/oxlint", ts_path]],
+                )
+                pathlib.Path(root, "pyproject.toml").write_text("[project]\nname = 'demo'\n")
+                self.assertEqual(
+                    checks.stop_commands(root),
+                    [["/bin/ruff", "check", "."], ["/bin/ty", "check"]],
+                )
+                pathlib.Path(root, "pyproject.toml").unlink()
+                pathlib.Path(root, "package.json").write_text('{"scripts": {"test": "bun test"}}')
+                self.assertEqual(
+                    checks.stop_commands(root),
+                    [["npm", "run", "test"], ["/bin/oxlint", "."]],
+                )
+                pathlib.Path(root, "package.json").unlink()
+                pathlib.Path(root, "go.mod").write_text("module demo\n")
+                self.assertIn(["golangci-lint", "run"], checks.stop_commands(root))
+                pathlib.Path(root, "go.mod").unlink()
+                pathlib.Path(root, "Cargo.toml").write_text("[package]\nname = 'demo'\n")
+                self.assertEqual(
+                    checks.stop_commands(root),
+                    [["cargo", "clippy", "--all-targets", "--", "-D", "warnings"], ["cargo", "test"]],
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
