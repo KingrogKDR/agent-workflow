@@ -8,6 +8,8 @@ Modes, each reading its hook payload on stdin:
             reviewed and its commits follow the repo's style, then has Haiku compare the user's request with what the agent did.
   brief     SubagentStart: hands every subagent the contract in skills/SUBAGENT-BRIEF.md.
 
+`file` and `stop` leave prototype files (`is_prototype`) unchecked: they are thrown away.
+
 The OpenCode and Antigravity adapters call `snapshot` and `evaluate_stop` with their own transcripts.
 
 A repo picks its own commands with an executable `.claude/checks.sh` at its root, called as
@@ -36,6 +38,7 @@ TARGET_LIMIT = 1000  # characters per tool call; a shorter cut hid the test runs
 CODE_EXTENSIONS = JS_EXTENSIONS | {".go", ".py", ".rs", ".java", ".kt", ".sql", ".sh", ".c", ".cpp", ".h"}
 MIN_REVIEWED_LINES = 30  # changed code lines below which a change is trivial and needs no review
 MAX_REVIEWS = 2  # one review, and one of the fixes it led to
+PATH_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")  # splits separators and camelCase
 CONVENTIONAL_COMMIT = re.compile(r"^(feat|fix|docs|chore|refactor|test|ci|build|perf|style|revert)(\([^)]*\))?!?: \S|^Revert \"")
 STYLE_SAMPLE = 100  # earlier commits read to learn the repo's message style
 MIN_PROSE_WORDS = 50
@@ -79,7 +82,8 @@ Report a gap only when it is clear from the above:
 Long commands are cut at "[...]", so output or steps you cannot see are not a gap by themselves.
 Not gaps: a question back to the user, a plan awaiting approval, findings left for the user after one review and
 one re-review, and a preference the user stated for the future (it asks for no action now). A separate check covers whether the
-change was code-reviewed, so never report that. Ignore style.
+change was code-reviewed, so never report that. A missing test or review of prototype code, or a test the prototype
+breaks while it is in the tree, is not a gap. Ignore style.
 
 Reply with JSON only: {{"gaps": []}} when finished, else {{"gaps": ["<one gap per item>"]}}."""
 
@@ -228,12 +232,28 @@ def declared_checks(repo):
     return script if os.access(script, os.X_OK) else None
 
 
+def is_prototype(repo, path):
+    """Throwaway code: "prototype" is a word of its repo-relative path, and HEAD lacks it."""
+    return ("prototype" in (word.lower() for word in PATH_WORD.findall(path))
+            and run(["git", "cat-file", "-e", f"HEAD:{path}"], repo).returncode != 0)
+
+
+def edits_prototype(repo, action):
+    target = action.partition(": ")[2]
+    return is_edit(action) and os.path.isabs(target) and is_prototype(repo, os.path.relpath(target, repo))
+
+
+def tree_changes(repo, since_tree, tree):
+    """Repo-relative paths that differ between two snapshots; a rename lists both ends."""
+    return run(["git", "diff", "--name-only", "--no-renames", "-z", since_tree, tree], repo).stdout.split("\0")[:-1]
+
+
 def changed_paths(repo, since_head):
     dirty = run(["git", "status", "--porcelain", "-uall"], repo).stdout.splitlines()
     paths = {line[3:].split(" -> ")[-1] for line in dirty}
     if since_head:
         paths |= set(run(["git", "diff", "--name-only", since_head, "HEAD"], repo).stdout.splitlines())
-    return [os.path.join(repo, p) for p in paths]
+    return [os.path.join(repo, p) for p in paths if not is_prototype(repo, p)]
 
 
 def message_text(content):
@@ -293,7 +313,10 @@ def tree_snapshot(repo):
 def changed_code_lines(repo, since_tree):
     """Added plus deleted lines in code files since that snapshot, committed or not."""
     total = 0
-    for line in run(["git", "diff", "--numstat", since_tree, tree_snapshot(repo)], repo).stdout.splitlines():
+    tree = tree_snapshot(repo)
+    # Excluded before rename detection, so a prototype moved into production counts as new code.
+    skipped = [f":(exclude,literal){p}" for p in tree_changes(repo, since_tree, tree) if is_prototype(repo, p)]
+    for line in run(["git", "diff", "--numstat", since_tree, tree, "--", ".", *skipped], repo).stdout.splitlines():
         added, deleted, path = line.split("\t", 2)
         if added != "-" and os.path.splitext(path)[1] in CODE_EXTENSIONS:  # "-" marks a binary file.
             total += int(added) + int(deleted)
@@ -362,7 +385,7 @@ def snapshot(payload):
 def check_file(payload):
     path = payload["tool_input"]["file_path"]
     repo = git_root(os.path.dirname(path)) if os.path.isdir(os.path.dirname(path)) else None
-    if not repo:
+    if not repo or is_prototype(repo, os.path.relpath(os.path.realpath(path), repo)):
         return
     script = declared_checks(repo)
     if script:
@@ -384,6 +407,10 @@ def evaluate_stop(session_id, read_turn, waiting):
     repo = state.get("repo")
     if waiting or not repo or tree_fingerprint(repo) == state["fingerprint"]:
         return None
+    turn_paths = tree_changes(repo, state["tree"], tree_snapshot(repo))
+    if (turn_paths and all(is_prototype(repo, p) for p in turn_paths)
+            and run(["git", "rev-parse", "HEAD"], repo).stdout.strip() == state["head"]):
+        return None
     script = declared_checks(repo)
     if script:
         problems = failures([[script, "stop"]], repo)
@@ -391,7 +418,8 @@ def evaluate_stop(session_id, read_turn, waiting):
         roots = {project_root(p, repo) for p in changed_paths(repo, state["head"])} - {None}
         problems = [r for root in sorted(roots) for r in failures(stop_commands(root), root)]
     if not problems and (turn := read_turn()):
-        problems = missing_review(turn, changed_code_lines(repo, state["tree"]))
+        production = turn._replace(actions=[a for a in turn.actions if not edits_prototype(repo, a)])
+        problems = missing_review(production, changed_code_lines(repo, state["tree"]))
         problems += misnamed_commits(repo, state)
         problems = problems or ["Not finished: " + gap for gap in review_completion(turn)]
     if problems and state["blocks"] < MAX_STOP_BLOCKS:

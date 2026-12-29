@@ -102,6 +102,74 @@ class EvaluateStopTest(unittest.TestCase):
         clip.write_bytes(b"\0\2")
         self.assertIsNone(self.judge())
 
+    def write(self, name, lines=checks.MIN_REVIEWED_LINES):
+        path = pathlib.Path(self.repo, name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x = 1\n" * lines)
+        return path
+
+    def commit(self, name):
+        subprocess.run(["git", "-C", self.repo, "add", name], check=True)
+        subprocess.run(["git", "-C", self.repo, "commit", "-qm", "add"], check=True)
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+
+    def failing_checks(self):
+        script = self.write(".claude/checks.sh")
+        script.write_text("#!/bin/sh\nexit 1\n")
+        script.chmod(0o755)
+        self.commit(".claude")
+
+    def test_a_turn_of_only_prototype_files_is_not_checked(self):
+        self.failing_checks()
+        prototypes = [self.write(name) for name in ("prototype-readiness/a.py", "PrototypeBoard.tsx", "prototype_x.py")]
+        self.assertIsNone(self.judge(gaps=["no tests"]))
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+        for path in prototypes:
+            path.unlink()
+        self.assertIsNone(self.judge(gaps=["no tests"]))
+
+    def test_production_code_beside_a_prototype_needs_a_review(self):
+        self.write("PrototypeBoard.py")
+        self.write("app.py")
+        self.assertIn("never reviewed", self.judge().reason)
+
+    def test_a_prototype_is_not_counted_beside_production_code(self):
+        self.write("PrototypeBoard.py")
+        self.write("app.py", lines=1)
+        self.assertIsNone(self.judge())
+
+    def test_a_prototype_edit_after_the_review_needs_no_second_review(self):
+        self.write("app.py")
+        prototype = self.write("prototype.py")
+        with mock.patch.object(checks, "review_completion", return_value=[]):
+            self.assertIsNone(checks.evaluate_stop(self.session, lambda: turn(REVIEW, f"Edit: {prototype}"), False))
+
+    def test_a_committed_file_named_prototype_needs_a_review(self):
+        self.write("prototype.py", lines=1)
+        self.commit("prototype.py")
+        self.write("prototype.py", lines=2 * checks.MIN_REVIEWED_LINES)
+        self.assertIn("never reviewed", self.judge().reason)
+
+    def test_a_near_miss_name_needs_a_review(self):
+        for name in ("myprototypeish.py", "prototypes_of_care.py"):
+            with self.subTest(name):
+                checks.snapshot({"session_id": self.session, "cwd": self.repo})
+                self.write(name)
+                self.assertIn("never reviewed", self.judge().reason)
+
+    def test_a_prototype_moved_into_production_needs_a_review(self):
+        prototype = self.write("prototype.py")
+        checks.snapshot({"session_id": self.session, "cwd": self.repo})
+        prototype.rename(prototype.with_name("app.py"))
+        self.assertIn("never reviewed", self.judge().reason)
+
+    def test_an_edited_prototype_file_is_not_checked(self):
+        self.failing_checks()
+        for name, checked in (("prototype.py", False), ("app.py", True)):
+            with self.subTest(name), mock.patch("builtins.print") as report:
+                checks.check_file({"tool_input": {"file_path": str(self.write(name))}})
+                self.assertEqual(report.called, checked)
+
     def test_one_retry_then_gives_up(self):
         pathlib.Path(self.repo, "notes.md").write_text("changed")
         self.assertEqual(self.judge(gaps=["gap"]).decision, "retry")

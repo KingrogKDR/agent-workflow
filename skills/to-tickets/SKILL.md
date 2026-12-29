@@ -28,7 +28,7 @@ Unless already done. Word tickets in the domain glossary's vocabulary, respect A
 
 ## 3. Draft the round
 
-Each slice cuts a narrow, complete path through every layer (schema, API, UI, tests), is demoable or verifiable alone, and comes after any prefactoring.
+Slice per the `coding` skill's **Vertical slices** (each slice verifiable alone, after any prefactoring).
 
 Read [`TICKET-RULES.md`](TICKET-RULES.md) for ticket size, spikes and blocking edges.
 

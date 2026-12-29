@@ -1,6 +1,6 @@
 # Ticket templates
 
-One ticket per file or issue, never a combined one. "What to build" is the end-to-end behaviour from the user's perspective, not a layer-by-layer list; for a spike, the question and the answer it writes into the spec.
+One ticket per file or issue, never a combined one. "What to build" is the end-to-end behaviour from the user's perspective, not a layer-by-layer list; for a spike, the question and the answer it writes into the spec; for a refactor step, the change and green invariant.
 
 ## Local file
 

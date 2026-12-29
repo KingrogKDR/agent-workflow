@@ -19,7 +19,7 @@ Each variant serves the page's purpose with the data it has, uses the project's 
 
 ## 3. Wire the switcher
 
-One switcher on the route, adapted to the project's framework; on an existing page, data fetching stays above it and only the rendered subtree changes:
+One switcher on the route, adapted to the project's framework; on an existing page, data fetching stays above it and only the rendered subtree changes. Keep this hook-in to a few lines, and read `?variant=` in a way that needs no test change:
 
 ```tsx
 const variant = searchParams.get('variant') ?? 'A';
