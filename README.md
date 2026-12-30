@@ -47,6 +47,7 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `debug` *auto* | Run a structured diagnosis loop for hard bugs and performance regressions |
 | `testing` *auto* | Decide what to test, pick the right test kind per operation, and skip unnecessary tests |
 | `code-review` *auto* | Run a parallel two-axis (Standards, Spec) fresh-context review of changes since a fixed point |
+| `pr` *auto* | Visual, accurate PR and MR description with Before vs After map, reading order, verification, and risk |
 | `grilling` *auto* | Stress-test a plan, decision, or idea through a relentless interview |
 | `grill-with-docs` | Stress-test a plan and record settled terms in `GLOSSARY.md` and ADRs |
 | `domain-modeling` *auto* | Challenge terminology and record terms in `GLOSSARY.md` or decisions in ADRs |
