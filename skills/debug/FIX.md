@@ -6,7 +6,7 @@ Phases 3 to 6 of [`SKILL.md`](SKILL.md). Start here only with a minimised, red r
 
 Before testing any, write **3–5 ranked hypotheses**, each **falsifiable**: "If <X> is the cause, then <changing Y> will make the bug disappear / <changing Z> will make it worse." Sharpen or discard any whose prediction you can't state.
 
-Show the ranked list to the user before testing; they may re-rank it or rule some out. When the user is AFK, proceed on your ranking.
+Show the ranked list to the user before testing; they may re-rank it or rule some out. When the user is AFK, proceed on your ranking. If 2 hypotheses fail on a Tier 2 model, delegate root-cause analysis to a `model: "opus"` subagent or ask the user to switch up.
 
 ## 4. Instrument
 
