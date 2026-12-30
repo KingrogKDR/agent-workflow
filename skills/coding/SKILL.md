@@ -12,5 +12,5 @@ Before the first edit, read [`CODE-STYLE.md`](CODE-STYLE.md) and apply [`ponytai
 - **Commits.** Use Conventional Commits 1.0.0 unless the repo uses another style. Never add AI attribution to commits, PRs, or comments.
 - **Valid states only.** Never add an option, abstraction, guard, or test for unreachable state; fix invalid state upstream. Separate concurrent actors' outputs first.
 - **Vertical slices.** Build in thin, verifiable end-to-end slices; use expand–contract for wide refactors.
-- **Model tier.** Prefer deterministic tools (`codebase-memory-mcp`, `checks.py`, `rtk`). Query `codebase-memory-mcp` for structure on one checkout, `rg` for literals; use worktrees only for parallel edits. Route lookups to fast models, coding to mid-tier, architecture and hard bugs to top-tier.
+- **Model tier.** Prefer deterministic tools (`codebase-memory-mcp`, `checks.py`, `rtk`). Refresh the stable checkout with `index_repository` after pulls; query it for structure, `rg` for literals, worktrees only for parallel edits. Route lookups to fast models, coding to mid-tier, architecture and hard bugs to top-tier.
 - **Dotfiles.** Edit config in `~/.local/share/chezmoi`, commit, push, then run `chezmoi apply` or `greeter/install`.
