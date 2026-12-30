@@ -1,0 +1,29 @@
+---
+name: to-spec
+description: "Synthesize the current conversation into the feature's spec.md, without interviewing the user."
+disable-model-invocation: true
+---
+
+Synthesize the conversation and your codebase understanding into the feature's `spec.md`, without interviewing the user.
+
+## 1. Explore
+
+Unless already done, explore every repo the feature touches. Name each in the spec, use every named repo's glossary vocabulary throughout, and respect ADRs in the area.
+
+## 2. Seams
+
+Sketch the seams the feature will be tested at: prefer existing seams, use the highest one possible, propose any new one at the highest point you can, and aim for as few as possible, ideally one. In one message, check the seams with the user and propose the `<Feature-Name>`.
+
+Done when the user has confirmed both.
+
+## 3. Write
+
+Write `/home/kingrog/Documents/Obsidian/features/<Feature-Name>/spec.md` from [`SPEC-TEMPLATE.md`](SPEC-TEMPLATE.md), creating the feature folder and `STATE.md` beside it.
+
+Done when every acceptance check names what to run and the result that passes, and Order of work holds its placeholder.
+
+## Revising
+
+Edit `spec.md` in place and bump its version line: new version, date, what changed, what it supersedes. Done when the version line describes the edit.
+
+Leave out file paths and code snippets; they go stale. Exception: a prototype snippet that encodes a decision more precisely than prose (state machine, reducer, schema, type shape), trimmed to the decision-rich parts, inlined in its decision and noted as from a prototype.

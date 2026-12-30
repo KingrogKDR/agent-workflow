@@ -50,6 +50,8 @@ Invoke a skill as `/<name>`. Skills marked *auto* also fire on their own when th
 | `grilling` *auto* | Stress-test a plan, decision, or idea through a relentless interview |
 | `grill-with-docs` | Stress-test a plan and record settled terms in `GLOSSARY.md` and ADRs |
 | `domain-modeling` *auto* | Challenge terminology and record terms in `GLOSSARY.md` or decisions in ADRs |
+| `to-spec` | Synthesize the current conversation into the feature's `spec.md` without interviewing you |
+| `to-tickets` | Split a spec into rolling rounds of tracer-bullet tickets and update its `Order of work` |
 | `research` *auto* | Research a question in primary sources via a background agent and write cited Markdown findings |
 | `topics` *auto* | Record the computer science concepts your work raises |
 
